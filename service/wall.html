@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><title>Media display</title><link rel="stylesheet" href="/wall.css"><link rel="stylesheet" href="/watercan.css"><script src="/timing-client.js" defer></script><script src="/watercan.js" defer></script><link rel="stylesheet" href="/weather.css"><script src="/weather.js" defer></script><link rel="stylesheet" href="/display-menu.css"><script src="/display-menu.js" defer></script><script src="/wall.js" defer></script><link rel="icon" href="/app-icons/favicon.ico?v=20261008"><link rel="icon" type="image/png" sizes="32x32" href="/app-icons/icon-32.png?v=20261008"><link rel="apple-touch-icon" sizes="180x180" href="/app-icons/icon-180.png?v=20261008"><link rel="icon" type="image/png" sizes="16x16" href="/app-icons/icon-16.png?v=20261008"><link rel="icon" type="image/png" sizes="192x192" href="/app-icons/icon-192.png?v=20261008"><link rel="icon" type="image/png" sizes="512x512" href="/app-icons/icon-512.png?v=20261008"></head>
+<body><main>
+<button id="artwork" aria-label="Show display controls"><img id="image" alt="Current media artwork" hidden></button>
+<div id="idle">Nothing playing</div>
+<section id="overlay" aria-label="Display controls" hidden>
+<div id="media-details"><h1 id="title"></h1><p id="subtitle"></p><p id="status" role="status"></p></div>
+<nav aria-label="Display actions">
+<button id="module-media" aria-pressed="true" hidden>Media</button>
+<button id="module-watercan" aria-pressed="false" hidden>Plants</button>
+<button id="module-weather" aria-pressed="false" hidden>Weather</button>
+<button id="next">Next source</button><button id="auto" aria-pressed="true">Auto: on</button>
+<button id="fullscreen" hidden>Full screen</button>
+</nav></section>
+<section id="watercan-view" hidden><h1>Plants</h1><p id="watercan-status" role="status">Connecting to Home Assistant</p><div id="watercan-plants" class="plant-list"></div></section>
+<section id="weather-view" aria-label="Weather" hidden></section>
+</main></body></html>

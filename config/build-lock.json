@@ -1,0 +1,35 @@
+{
+  "openhasp": "e896407c5ecc81299b90ab0e0e9ba0d41dddc1ba",
+  "dependencies": [
+    {
+      "name": "lvgl",
+      "commit": "0af8c7a950157234f96256aec8ec3b761f2d76d8",
+      "url": "https://github.com/HASwitchPlate/lvgl.git"
+    },
+    {
+      "name": "lv_lib_png",
+      "commit": "d42282b8673cffdc9010289e8ef149bcb6ec013f",
+      "url": "https://github.com/lvgl/lv_lib_png.git"
+    },
+    {
+      "name": "lv_lib_bmp",
+      "commit": "b6ca85d4d4a0d09c6a04a14c61d992ade19f5fec",
+      "url": "https://github.com/lvgl/lv_lib_bmp.git"
+    },
+    {
+      "name": "lv_lib_gif",
+      "commit": "afdc2d69c7e80210256fd84837b839320fe2618a",
+      "url": "https://github.com/lvgl/lv_lib_gif.git"
+    },
+    {
+      "name": "lv_drivers",
+      "commit": "98653be0b6086d0f2eb6f0f889541fcd02b4fa3a",
+      "url": "https://github.com/fvanroie/lv_drivers"
+    },
+    {
+      "name": "paho",
+      "commit": "4a939ddb01eea581a32fd6f0adcfee51b91d2601",
+      "url": "https://github.com/eclipse/paho.mqtt.c.git"
+    }
+  ]
+}

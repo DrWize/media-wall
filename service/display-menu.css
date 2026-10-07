@@ -1,0 +1,9 @@
+/* Shared display controls, scoped away from Admin forms and window controls. */
+#overlay{inset:0;padding:0;background:transparent;overflow:visible;pointer-events:none;--rail-width:clamp(160px,33.333cqw,188px);z-index:5;display:block}
+#overlay nav{position:absolute;inset:0 auto 0 0;width:var(--rail-width);padding:20px 12px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;flex-wrap:nowrap;gap:10px;overflow-y:auto;background:#08090bed;pointer-events:auto}
+#overlay nav button{width:100%;height:50px;min-height:50px;flex:none;padding:12px 8px;text-align:left;border:1px solid #73808b;border-radius:6px;background:#243039;cursor:pointer}
+#overlay nav button[aria-pressed=true]{border-color:#94d4be}
+#overlay nav button:disabled{opacity:1;color:#94d4be;cursor:default}
+#media-details,#overlay .metadata{position:absolute;left:calc(var(--rail-width) + 12px);right:20px;bottom:20px;max-height:calc(100% - 40px);overflow:auto;padding:14px 18px;background:#08090bed;border-radius:8px}
+#screen,body>main{container-type:size}
+[hidden]{display:none!important}

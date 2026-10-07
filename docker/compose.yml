@@ -1,0 +1,24 @@
+name: media-wall
+
+services:
+  display-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: ${DISPLAY_IMAGE:-media-wall:0.1.0}
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "${PREVIEW_BIND:-0.0.0.0}:${PREVIEW_PORT:-8080}:8080"
+    env_file: ${ENV_FILE:-.env}
+    volumes:
+      - ../config/display-service.yaml:/config/display-service.yaml:ro
+      - display-cache:/data
+
+volumes:
+  display-cache:
+    name: docker_display-cache

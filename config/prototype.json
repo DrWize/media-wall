@@ -1,0 +1,18 @@
+{
+  "width": 480,
+  "height": 800,
+  "node": "nowplaying_pc",
+  "broker": "homeassistant.local",
+  "broker_port": 1883,
+  "ha_url": "http://homeassistant.local:8123",
+  "ha_config_root": "Z:/",
+  "poll_seconds": 3,
+  "source_rotation_seconds": 15,
+  "overlay_seconds": 10,
+  "stale_data_seconds": 20,
+  "transition": {"mode": "black_swap", "cover_ms": 100, "settle_ms": 850},
+  "orientations": {
+    "portrait": {"rotate": 1, "width": 480, "height": 800},
+    "landscape": {"rotate": 0, "width": 800, "height": 480}
+  }
+}

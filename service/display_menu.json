@@ -1,0 +1,9 @@
+{
+  "pages": [
+    {"key": "media", "label": "Media", "native_ids": {"1": 19, "3": 60, "4": 60}},
+    {"key": "watercan", "label": "Plants", "native_ids": {"1": 18, "3": 66, "4": 63}},
+    {"key": "weather", "label": "Weather", "native_ids": {"1": 65, "3": 63, "4": 65}}
+  ],
+  "menu_timeout_seconds": 10,
+  "source_rotation_seconds": 15
+}
