@@ -23,6 +23,8 @@ User priority override (2026-10-07): inspect ESP32 poster drawing speed and impl
 
 ## Current priority and remaining work
 
+- [ ] Weather: make the clock larger and center it at the top on Web, Windows, Admin preview and ESP32. Keep the location/date readable, preserve Swedish/English and 12/24-hour settings, and check portrait/landscape layouts without clipping the forecasts.
+
 - [ ] Android Wi-Fi verification of `http://nowplaying-7.home.arpa`: user requested leaving this pending. DHCP reservation, AdGuard rewrite, Windows/Docker DNS, Media Wall URL migration, artwork transfer and panel reboot recovery are verified; see the completed local-DNS record below.
 
 - [ ] User acceptance of the shared Web menu: refresh/reopen the Web viewer and check Media/Watercan switching, all buttons hiding after ten seconds, touch scrolling and native click-versus-drag feel. Rendered fixture and deployed-browser checks pass. The shared ESP32 menu is also deployed at the user's request; simulated MQTT interaction and real captures pass menu visibility checks, while finger-touch acceptance remains open.
