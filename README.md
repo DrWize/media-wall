@@ -6,7 +6,7 @@ Created 2026-10-09 from the current `esp32-nowplaying` working tree. Reusable se
 
 ## Current status
 
-The inherited Python engine, authenticated Admin, Web viewers, provider enrichment and optional Plants/Weather/native panel modules are real source code. The existing Admin remains the development interface. **The new guided onboarding and Home Assistant companion are specified, not implemented.** This project is not deployed or connected to production devices.
+The inherited Python engine, authenticated Admin, Web viewers, provider enrichment and optional Plants/Weather/native panel modules are real source code. The existing Admin remains the development interface. **The new guided onboarding and Home Assistant companion are specified, not implemented.** This project is not deployed to its VM or connected to production devices. An isolated local [first-run test instance](docs/manual-testing.md) is available for account and connection testing.
 
 ## Product direction
 

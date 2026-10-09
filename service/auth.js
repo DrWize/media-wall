@@ -17,7 +17,7 @@ async function initialize() {
   setup = status.setup_required;
   byId('code-row').hidden = !setup;
   byId('title').textContent = setup ? 'Create administrator' : 'Sign in';
-  byId('intro').textContent = setup ? 'Enter the one-time code printed in the Docker log, then create the local administrator account.' : 'Sign in to open the live media preview and settings.';
+  byId('intro').textContent = setup ? 'Enter the one-time code printed in the server startup log, then create the local administrator account.' : 'Sign in to open the live media preview and settings.';
   byId('username').autocomplete = setup ? 'off' : 'username';
   byId('password').autocomplete = setup ? 'new-password' : 'current-password';
 }

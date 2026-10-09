@@ -8,6 +8,7 @@ Created 2026-10-09. The original production project has its own independent road
 - [x] Exclude credentials, production configuration/runtime, Git history and compiled outputs.
 - [x] Record VM + HA architecture and English-only media-first onboarding.
 - [x] Verify from a new project-local environment: 217 Python tests run (two explicit HA-reference skips), all 12 JS suites and isolated preview smoke. See docs/verification.md.
+- [x] Started loopback-only first-run test on 2026-10-09 at http://127.0.0.1:8081 with fresh Web-only data, preview-only workers and no imported keys. See docs/manual-testing.md. Guided wizard remains unimplemented.
 
 ## 1. First increment: fresh setup
 
