@@ -1,0 +1,76 @@
+MEDIA WALL - ENGLISH-ONLY, MEDIA-FIRST SETUP
+
+01 WELCOME
+Your music, movies and TV. On your screens.
+[Get started] [Connect existing server]
+
+02 CONNECT
+Media Wall server: [address]
+Home Assistant: [address] [access token]
+[Installation guide] [Test connections]
+Connected. [Continue]
+
+03 FIND YOUR PLAYERS
+Living room: [x] Sonos Arc [x] Apple TV [x] HTPC
+Kitchen:     [x] Sonos Kitchen
+Bedroom:     [ ] Sonos Bedroom [ ] Apple TV Bedroom
+[Organize homes and rooms] [Continue]
+
+04 LINK TV AUDIO
+Does your speaker also play your TV's sound?
+Apple TV -> [Sonos Arc]
+[x] These belong to the same TV setup
+This avoids showing the same playback twice.
+[Skip] [Continue]
+
+05 IMPROVE YOUR MEDIA ARTWORK
+Native artwork is ready to use.
+TMDB: Movie and series posters. [Set up] [Test]
+Plex: Artwork and playback details. [Connect Plex]
+Add these later if you prefer. Missing artwork uses a recognized
+service logo or useful playback information.
+[Continue]
+
+06 CREATE YOUR FIRST DISPLAY
+Name: [Kitchen wall screen]
+Home: [Home] Room: [Kitchen]
+Type: (x) Home Assistant dashboard ( ) Browser/tablet
+      ( ) Windows widget ( ) ESP32 panel
+[Continue]
+
+07 CHOOSE MEDIA FOR THIS DISPLAY
+Suggested: [x] Sonos Kitchen
+Also show: [ ] Sonos Arc [x] Living room Apple TV [ ] HTPC
+[ ] Automatically include new players in Kitchen
+Several active players: (x) Rotate automatically ( ) Manual selection
+[Customize] [Preview]
+
+08 PREVIEW AND START
+Kitchen wall screen
+Media: Sonos Kitchen + Living room Apple TV
+[Live preview] [Sample preview]
+Players idle? Sample preview helps check the layout.
+[Back] [Create display]
+
+09 YOUR MEDIA DISPLAY IS READY
+[Add to Home Assistant dashboard] [Open display]
+[Add another media display]
+
+Optional extras for this screen:
+Weather: Show a forecast while idle. [Add weather]
+Plants: Show selected plants while idle. [Add plants]
+[Finish]
+
+ADD WEATHER (OPTIONAL)
+[Search for a city/place] or [Choose HA weather]
+[Honolulu, Hawaii, United States]
+Save as: [Honolulu]
+Display clock: [Home time - Europe/Stockholm]
+Forecast uses destination-local time; the display clock stays on Home time.
+[Preview] [Save]
+
+EVERYDAY
+[Displays] [Players] [Artwork connections] [Homes and rooms]
+Kitchen wall screen: [Open] [Edit media] [Duplicate] [More]
+Optional extras: Weather / Plants
+[Continue setup]

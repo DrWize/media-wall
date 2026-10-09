@@ -1,0 +1,36 @@
+.venv/
+.local/
+config/device.json
+config/display-service.yaml
+docker/.env
+__pycache__/
+*.pyc
+service/downloads/*.exe
+
+# Machine-specific credentials, persistent runtime state and build outputs.
+.env
+*.pem
+*.key
+*.pfx
+*.p12
+*.log
+*.bak
+*.sqlite
+*.sqlite3
+.pio/
+
+*.exe
+*.dll
+*.bin
+*.elf
+*.map
+
+# Independent project build/test and private integration state.
+**/bin/
+**/obj/
+desktop/artifacts/
+.pytest_cache/
+.coverage
+htmlcov/
+*.zip
+*.tar.gz

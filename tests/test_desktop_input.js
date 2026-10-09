@@ -1,0 +1,17 @@
+ 'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync('desktop/MediaWallDisplay/DisplayWindow.cs','utf8');
+const script=source.split('AddScriptToExecuteOnDocumentCreatedAsync("""')[1].split('""");')[0];
+const handlers={},messages=[];
+vm.runInNewContext(script,{document:{addEventListener:(name,fn)=>handlers[name]=fn},window:{chrome:{webview:{postMessage:m=>messages.push(m)}},addEventListener:(name,fn)=>handlers[name]=fn}});
+const event=(extra={})=>({button:0,buttons:1,pointerType:'mouse',screenX:100,screenY:100,target:{closest:()=>null},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;},...extra});
+handlers.pointerdown(event());handlers.pointermove(event({screenX:102}));assert.deepEqual(messages,['interact']);
+handlers.pointerup(event());const click=event();handlers.click(click);assert.equal(click.prevented,undefined);
+messages.length=0;handlers.pointerdown(event());handlers.pointermove(event({screenX:110}));handlers.pointermove(event({screenX:120}));assert.deepEqual(messages,['interact','drag']);
+const draggedClick=event();handlers.click(draggedClick);assert.equal(draggedClick.stopped,true);
+messages.length=0;handlers.pointerdown(event({target:{closest:()=>({})}}));handlers.pointermove(event({screenX:130}));assert.deepEqual(messages,['interact']);
+messages.length=0;handlers.pointerdown(event({pointerType:'touch'}));handlers.pointermove(event({screenY:150}));assert.deepEqual(messages,['interact']);
+messages.length=0;handlers.pointerdown(event({button:2}));handlers.pointermove(event({screenX:150,buttons:2}));assert.deepEqual(messages,[]);
+handlers.pointerdown(event());handlers.blur();handlers.pointermove(event({screenX:150}));assert.ok(!messages.includes('drag'));
+handlers.pointerdown(event());handlers.pointermove(event({screenX:150,buttons:0}));assert.ok(!messages.includes('drag'));
+console.log('Desktop input passed: click/drag threshold, click suppression, buttons, touch scroll, right click and focus/button-release cancellation.');

@@ -1,0 +1,59 @@
+# Home Assistant is read-only. Put the long-lived token in docker/.env, never here.
+home_assistant:
+  url: http://homeassistant.local:8123
+  token_env: HA_TOKEN
+
+# MQTT credentials also come from docker/.env.
+mqtt:
+  host: homeassistant.local
+  port: 1883
+  username_env: MQTT_USERNAME
+  password_env: MQTT_PASSWORD
+
+# Seconds between Home Assistant state checks.
+poll_seconds: 3
+source_rotation_seconds: 15
+overlay_seconds: 10
+# Show a stale-data state after this many seconds without a successful HA read.
+stale_data_seconds: 20
+
+media:
+  sources:
+    # Add sources in priority order. The first playing or paused source is shown.
+    # For Sonos sources, set kind: sonos to exclude duplicate TV-input audio.
+    - id: living-room-media
+      entity: media_player.example
+      label: Living room
+      # entity_picture uses the artwork exposed by Home Assistant.
+      artwork: entity_picture
+      # Movies and TV: tmdb_first uses a verified original TMDB poster before
+      # Plex, then Home Assistant; plex_first uses Plex, then TMDB, then HA.
+      artwork_priority: tmdb_first
+      # Plex music: album_first prefers parentThumb; track_first prefers thumb.
+      # Both fall back to Home Assistant. Spotify/Sonos use Home Assistant.
+      music_artwork_priority: album_first
+
+displays:
+  - name: portrait-panel
+    node: nowplaying_7
+    # The openHASP HTTP address used for artwork and page uploads.
+    url: http://nowplaying_7.local
+    modules: [media]
+    # After Docker physical acceptance, opt in to automatic plant discovery:
+    # modules: [media, watercan]
+    # Hide the redraw behind black, then show the completed artwork directly.
+    transition:
+      mode: black_swap
+      # Ensure black has painted before the ESP32 starts decoding artwork.
+      cover_ms: 100
+      settle_ms: 850
+    # The panel persists its active choice; profiles define the matching layout.
+    orientations:
+      portrait:
+        rotate: 1
+        width: 480
+        height: 800
+      landscape:
+        rotate: 0
+        width: 800
+        height: 480

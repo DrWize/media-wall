@@ -1,0 +1,819 @@
+"""Authenticated admin UI, live/simulated preview and panel captures."""
+from __future__ import annotations
+
+from service.timing import TimingLog, browser_records
+
+import io
+import math
+import re
+import json
+import os
+import secrets
+import shutil
+import threading
+import time
+from datetime import datetime, timezone
+from functools import lru_cache
+from http import cookies
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit, quote
+
+from PIL import Image, ImageDraw
+import paho.mqtt.client as mqtt
+import requests
+
+from service.media import fit_artwork, select_source
+from service.providers import check_plex_signin, start_plex_signin
+from service.version import VERSION
+from service.display_access import LaunchCodes
+from service.display_menu import SPEC, timings
+from service.settings import SessionManager, SESSION_LIFETIME
+from service.state import LiveState
+
+
+SOURCES = [
+    {'id': 'music', 'label': 'Sonos · simulated', 'title': 'Kvällsljus',
+     'subtitle': 'Studio North · Northern Skies', 'artist': 'Studio North',
+     'album': 'Northern Skies', 'media_type': 'music', 'artwork_provider': 'Simulation',
+     'color': '#ca764d', 'size': (600, 600)},
+    {'id': 'movie', 'label': 'Plex · simulated', 'title': 'The Quiet Orbit',
+     'subtitle': 'Movie · 2026', 'media_type': 'movie', 'year': '2026',
+     'overview': 'A research crew follows a silent signal beyond the mapped solar system.',
+     'genre': 'Science fiction', 'rating': 7.8, 'runtime': 112, 'artwork_provider': 'Simulation',
+     'color': '#506b9e', 'size': (400, 600)},
+    {'id': 'tv', 'label': 'Apple TV · simulated', 'title': 'Across the Islands',
+     'subtitle': 'Season 2 · Episode 7', 'media_type': 'tv', 'series_title': 'Across the Islands',
+     'season': 2, 'episode': 7, 'episode_title': 'The Northern Route',
+     'overview': 'The crew takes a difficult route through the northern archipelago.', 'artwork_provider': 'Simulation',
+     'color': '#408779', 'size': (400, 600)},
+]
+
+
+def original_image(source_id):
+    source = next(s for s in SOURCES if s['id'] == source_id)
+    image = Image.new('RGB', source['size'], source['color'])
+    draw = ImageDraw.Draw(image)
+    w, h = image.size
+    draw.ellipse((w*.15, h*.12, w*.85, h*.65), fill='#dfbf85')
+    draw.polygon([(0, h), (0, h*.8), (w*.55, h*.4), (w, h*.7), (w, h)], fill='#192b3d')
+    draw.text((24, h-45), source_id.upper() + ' / DEMO ARTWORK', fill='white')
+    return image
+
+
+@lru_cache(maxsize=3)
+def original_artwork(source_id):
+    output = io.BytesIO()
+    original_image(source_id).save(output, format='PNG')
+    return output.getvalue()
+
+
+@lru_cache(maxsize=12)
+def artwork(source_id, width, height):
+    output = io.BytesIO()
+    fit_artwork(original_image(source_id), (width, height)).save(output, format='PNG')
+    return output.getvalue()
+
+
+def _media_players(settings):
+    config = settings['connections']['home_assistant']
+    try:
+        response = requests.get(config['url'].rstrip('/') + '/api/states',
+                                headers={'Authorization': 'Bearer ' + config.get('token', '')}, timeout=8)
+        response.raise_for_status()
+        states = response.json()
+        if not isinstance(states, list):
+            raise ValueError('Invalid states')
+        players = []
+        for state in states:
+            entity = state.get('entity_id', '')
+            if not entity.startswith('media_player.'):
+                continue
+            attributes = state.get('attributes') or {}
+            players.append({'entity': entity, 'label': str(attributes.get('friendly_name') or entity),
+                            'available': state.get('state') not in ('unavailable', 'unknown')})
+        return sorted(players, key=lambda item: (not item['available'], item['label'].casefold(), item['entity']))
+    except (requests.RequestException, OSError, ValueError, TypeError, AttributeError):
+        raise RuntimeError('Home Assistant media players could not be loaded. Check the connection and try again.') from None
+
+
+def _test_connection(settings, target):
+    connections = settings['connections']
+    if target == 'home_assistant':
+        config = connections[target]
+        response = requests.get(config['url'].rstrip('/') + '/api/',
+                                headers={'Authorization': 'Bearer ' + config.get('token', '')}, timeout=8)
+        response.raise_for_status()
+    elif target == 'mqtt':
+        config = connections[target]
+        connected = threading.Event()
+        outcome = []
+        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id='esp32-nowplaying-settings-test')
+        client.username_pw_set(config.get('username'), config.get('password'))
+        # Paho 2.x supplies a ReasonCode object here.  It compares to the
+        # numeric success code, but intentionally cannot be coerced with int().
+        client.on_connect = lambda client, userdata, flags, reason, properties: (outcome.append(reason == 0), connected.set())
+        client.connect(config['host'], int(config.get('port', 1883)), 10)
+        client.loop_start()
+        try:
+            if not connected.wait(8) or outcome != [True]:
+                raise RuntimeError('MQTT authentication failed')
+        finally:
+            client.disconnect()
+            client.loop_stop()
+    elif target == 'plex':
+        config = connections[target]
+        if not config.get('server_url') or not config.get('token'):
+            raise RuntimeError('Plex is not configured')
+        response = requests.get(config['server_url'].rstrip('/') + '/identity',
+                                headers={'X-Plex-Token': config['token'], 'Accept': 'application/json'}, timeout=8)
+        response.raise_for_status()
+    elif target == 'tmdb':
+        token = connections[target].get('token')
+        if not token:
+            raise RuntimeError('TMDB is not configured')
+        response = requests.get('https://api.themoviedb.org/3/configuration',
+                                headers={'Authorization': 'Bearer ' + token}, timeout=8)
+        response.raise_for_status()
+    else:
+        raise ValueError('Unknown connection')
+
+
+class PreviewHandler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status, content=b'', kind='text/plain; charset=utf-8', headers=None):
+        if isinstance(content, str):
+            content = content.encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(len(content)))
+        self.send_header('Cache-Control', (headers or {}).get('Cache-Control', 'no-store'))
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Content-Security-Policy', (headers or {}).get('Content-Security-Policy') or "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'")
+        for key, value in (headers or {}).items():
+            if key not in ('Content-Security-Policy', 'Cache-Control'): self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(content)
+
+    def reply_json(self, status, value, headers=None):
+        self.reply(status, json.dumps(value, ensure_ascii=False).encode('utf-8'),
+                   'application/json; charset=utf-8', headers)
+
+    def reply_installer(self, path):
+        # Keep a bundled desktop runtime out of the service's in-memory buffers.
+        with path.open('rb') as content:
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/octet-stream')
+            self.send_header('Content-Length', str(os.fstat(content.fileno()).st_size))
+            self.send_header('Content-Disposition', 'attachment; filename="MediaWallDisplay-Setup.exe"')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Referrer-Policy', 'no-referrer')
+            self.end_headers()
+            shutil.copyfileobj(content, self.wfile, 64 * 1024)
+
+    def redirect(self, path):
+        self.reply(303, b'', headers={'Location': path})
+
+    def body_json(self):
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError as error:
+            raise ValueError('Invalid request') from error
+        if length < 0 or length > 128 * 1024:
+            raise ValueError('Request is too large')
+        try:
+            return json.loads(self.rfile.read(length) or b'{}')
+        except (ValueError, UnicodeDecodeError) as error:
+            raise ValueError('Invalid JSON') from error
+
+    def session_id(self):
+        jar = cookies.SimpleCookie(self.headers.get('Cookie', ''))
+        return jar['esp32_session'].value if 'esp32_session' in jar else ''
+
+    def session(self):
+        if not self.server.auth_required:
+            return {'username': 'test', 'csrf': 'test'}
+        return self.server.sessions.get(self.session_id())
+
+    def require_auth(self):
+        session = self.session()
+        if not session:
+            self.reply_json(401, {'error': 'Authentication required'})
+            return None
+        return session
+
+    def require_csrf(self):
+        session = self.require_auth()
+        if not session:
+            return None
+        if self.server.auth_required and not secrets_compare(self.headers.get('X-CSRF-Token'), session['csrf']):
+            self.reply_json(403, {'error': 'Invalid CSRF token'})
+            return None
+        return session
+
+    def _static(self, name, kind):
+        self.reply(200, Path(__file__).with_name(name).read_bytes(), kind)
+
+    def wall_display(self, display_id, token=None):
+        if not self.server.settings:
+            return None
+        display = next((item for item in self.server.settings.snapshot()['displays']
+                        if item.get('id') == display_id), None)
+        if display is None:
+            return None
+        jar = cookies.SimpleCookie(self.headers.get('Cookie', ''))
+        stored = jar.get('wall_' + display_id)
+        candidate = token if token is not None else (stored.value if stored else '')
+        return display if secrets.compare_digest(candidate, display['web_token']) else None
+
+    def wall_sources(self, display):
+        snapshot = self.server.live_state.snapshot()
+        assigned = display.get('source_ids')
+        snapshot['sources'] = [source for source in snapshot['sources']
+                               if assigned is None or source['id'] in assigned]
+        return snapshot
+
+    def presentation(self, display=None):
+        config = self.server.settings.effective_config() if self.server.settings else {}
+        return {**timings(config), 'modules': display.get('modules', ['media']) if display else ['media'],
+                'weather_enabled': bool(display and display.get('idle_weather_entity')),
+                'display_id': display.get('id') if display else None}
+
+    def configured_display(self, display_id):
+        displays = self.server.settings.snapshot()['displays'] if self.server.settings else []
+        return next((d for d in displays if d.get('id') == display_id), None)
+
+    def weather_reply(self, display):
+        entity = display.get('idle_weather_entity')
+        if not entity:
+            self.reply_json(403, {'error': 'Weather is disabled for this display'})
+            return
+        prefs = self.server.settings.snapshot().get('weather', {'language': 'sv', 'clock_format': '24h'})
+        self.reply_json(200, {'data': self.server.live_state.weather.snapshot(entity),
+                             'settings': prefs, 'location': display.get('weather_location_name', '')})
+
+    def _preview(self, query):
+        kind = query.get('kind', ['simulation'])[0]
+        display = None
+        if kind == 'live':
+            display_id = query.get('display_id', [''])[0]
+            display = self.configured_display(display_id) if display_id else None
+            if display_id and not display:
+                self.reply_json(404, {'error': 'Display was removed'})
+                return
+            snapshot = self.wall_sources(display) if display else self.server.live_state.snapshot()
+            selected = select_source(snapshot['sources'], query.get('selected', [None])[0], query.get('next') == ['1'])
+            self.reply_json(200, {**snapshot, **self.presentation(display), 'selected': selected, 'kind': 'live'})
+            return
+        sources = [] if query.get('scenario') == ['idle'] else SOURCES
+        selected = select_source(sources, query.get('selected', [None])[0], query.get('next') == ['1'])
+        self.reply_json(200, {**self.presentation(), 'sources': sources, 'selected': selected, 'kind': 'simulation',
+                              'stale': False, 'updated_at': int(time.time())})
+
+    def _artwork(self, query, resized):
+        source_id = query.get('source', [''])[0]
+        kind = query.get('kind', ['simulation'])[0]
+        size = None
+        if resized:
+            width, height = int(query.get('width', ['480'])[0]), int(query.get('height', ['800'])[0])
+            if not (240 <= width <= 2560 and 240 <= height <= 2560):
+                raise ValueError('Invalid dimensions')
+            size = (width, height)
+        if kind == 'live':
+            data = self.server.live_state.image(source_id, size)
+            if not data:
+                self.reply(404, b'Artwork unavailable')
+                return
+        else:
+            if source_id not in {source['id'] for source in SOURCES}:
+                raise ValueError('Unknown source')
+            data = artwork(source_id, *size) if size else original_artwork(source_id)
+        self.reply(200, data, 'image/png')
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        query = parse_qs(url.query)
+        try:
+            parts = url.path.strip('/').split('/')
+            if len(parts) == 3 and parts[:2] == ['wall', 'launch']:
+                grant = self.server.launch_codes.consume(parts[2])
+                display = self.wall_display(*grant) if grant else None
+                if not display:
+                    self.reply(403, 'Launch expired. Open the display window again from Admin.')
+                    return
+                cookie = f"wall_{display['id']}={grant[1]}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000"
+                self.reply(303, headers={'Location': '/wall/' + display['id'], 'Set-Cookie': cookie})
+                return
+            if url.path == '/downloads/MediaWallDisplay-Setup.exe':
+                if not self.require_auth():
+                    return
+                installer = Path(__file__).with_name('downloads') / 'MediaWallDisplay-Setup.exe'
+                if not installer.is_file():
+                    self.reply(404, 'Desktop installer unavailable. Use Open in browser for now.')
+                else:
+                    self.reply_installer(installer)
+                return
+            if len(parts) == 4 and parts[:2] == ['wall', 'pair']:
+                display = self.wall_display(parts[2], parts[3])
+                if not display:
+                    self.reply(403, 'Display link is invalid or was replaced')
+                    return
+                cookie = f"wall_{display['id']}={parts[3]}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000"
+                self.reply(303, b'', headers={'Location': '/wall/' + display['id'], 'Set-Cookie': cookie})
+                return
+            if len(parts) == 2 and parts[0] == 'wall':
+                if not self.wall_display(parts[1]):
+                    self.reply(403, 'This display link needs to be opened again')
+                    return
+                self._static('wall.html', 'text/html; charset=utf-8')
+                return
+            if len(parts) == 2 and parts[0] == 'app-icons':
+                allowed = {'favicon.ico', 'icon-16.png', 'icon-32.png', 'icon-180.png', 'icon-192.png', 'icon-512.png'}
+                if parts[1] not in allowed:
+                    self.reply(404, 'Not found')
+                    return
+                path = Path(__file__).with_name('app_icons') / parts[1]
+                self.reply(200, path.read_bytes(), 'image/vnd.microsoft.icon' if path.suffix == '.ico' else 'image/png',
+                           {'Cache-Control': 'public, max-age=86400'})
+                return
+            if url.path == '/display-menu.js':
+                script = 'globalThis.MediaWallMenuSpec=' + json.dumps(SPEC) + ';\n'
+                script += Path(__file__).with_name('display-menu.js').read_text(encoding='utf-8')
+                self.reply(200, script, 'text/javascript; charset=utf-8')
+                return
+            if url.path == '/display-menu.css':
+                self._static('display-menu.css', 'text/css; charset=utf-8')
+                return
+            if url.path == '/display-gear.svg':
+                from service.menu_assets import gear_svg
+                self.reply(200, gear_svg(), 'image/svg+xml', {'Cache-Control': 'public, max-age=86400'})
+                return
+            if url.path in ('/wall.js' , '/wall.css', '/watercan.js', '/watercan.css', '/timing-client.js', '/weather.js', '/weather.css'):
+                self._static(url.path[1:], 'text/javascript; charset=utf-8' if url.path.endswith('.js') else 'text/css; charset=utf-8')
+                return
+            if len(parts)==3 and parts[0]=='weather-icons' and parts[1] in ('animated','static'):
+                if not re.fullmatch(r'[a-z0-9-]+\.svg',parts[2]):
+                    self.reply(404,'Not found'); return
+                path=Path(__file__).with_name('weather_icons')/parts[1]/parts[2]
+                if not path.is_file(): self.reply(404,'Not found'); return
+                self.reply(200,path.read_bytes(),'image/svg+xml',{'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox"})
+                return
+            if len(parts) == 4 and parts[:2] == ['api', 'wall']:
+                display = self.wall_display(parts[2])
+                if not display:
+                    self.reply_json(403, {'error': 'Display access expired or was replaced'})
+                    return
+                snapshot = self.wall_sources(display)
+                if parts[3] == 'state':
+                    selected = select_source(snapshot['sources'], query.get('selected', [None])[0], query.get('next') == ['1'])
+                    self.reply_json(200, {**snapshot, **self.presentation(display), 'selected': selected, 'display': display['name']})
+                    return
+                if parts[3]=='weather':
+                    self.weather_reply(display)
+                    return
+                if parts[3] in ('watercan', 'plant-thumbnail'):
+                    if 'watercan' not in display.get('modules', []):
+                        self.reply_json(403, {'error': 'Watercan is disabled for this display'})
+                        return
+                    self.watercan_reply(parts[3] == 'plant-thumbnail', query)
+                    return
+                if parts[3] == 'artwork':
+                    source_id = query.get('source', [''])[0]
+                    if source_id not in {source['id'] for source in snapshot['sources']}:
+                        self.reply(404, 'Artwork unavailable')
+                        return
+                    data = self.server.live_state.image(source_id)
+                    self.reply(200, data, 'image/png') if data else self.reply(404, 'Artwork unavailable')
+                    return
+                self.reply(404, 'Not found')
+                return
+            if url.path == '/api/auth/status':
+                session = self.session()
+                self.reply_json(200, {'service_version': VERSION,
+                                      'setup_required': self.server.settings.setup_required() if self.server.settings else False,
+                                      'authenticated': bool(session), 'csrf': session.get('csrf') if session else None})
+                return
+            if url.path in ('/login', '/auth.js', '/auth.css'):
+                name, kind = {'/login': ('auth.html', 'text/html; charset=utf-8'),
+                              '/auth.js': ('auth.js', 'text/javascript; charset=utf-8'),
+                              '/auth.css': ('auth.css', 'text/css; charset=utf-8')}[url.path]
+                self._static(name, kind)
+                return
+            session = self.session()
+            if self.server.auth_required and not session:
+                navigation = (self.headers.get('Sec-Fetch-Mode') == 'navigate'
+                              or 'text/html' in self.headers.get('Accept', ''))
+                if url.path in ('/api/artwork/original', '/api/artwork') and navigation:
+                    self.redirect('/login?next=' + quote(url.path + ('?' + url.query if url.query else ''), safe=''))
+                elif url.path.startswith('/api/'):
+                    self.reply_json(401, {'error': 'Authentication required'})
+                else:
+                    self.redirect('/login')
+                return
+            if url.path in ('/', '/preview.js', '/preview.css'):
+                name, kind = {'/': ('preview.html', 'text/html; charset=utf-8'),
+                              '/preview.js': ('preview.js', 'text/javascript; charset=utf-8'),
+                              '/preview.css': ('preview.css', 'text/css; charset=utf-8')}[url.path]
+                self._static(name, kind)
+            elif url.path in ('/admin', '/settings.js', '/tmdb-logo.svg', '/timing-admin.js'):
+                name, kind = {'/admin': ('settings.html', 'text/html; charset=utf-8'),
+                              '/settings.js': ('settings.js', 'text/javascript; charset=utf-8'),
+                              '/timing-admin.js': ('timing-admin.js', 'text/javascript; charset=utf-8'),
+                              '/tmdb-logo.svg': ('tmdb-logo.svg', 'image/svg+xml')}[url.path]
+                self._static(name, kind)
+            elif url.path == '/api/displays/status':
+                ids = {display['id'] for display in self.server.settings.snapshot()['displays']}
+                self.reply_json(200, {key: value for key, value in self.server.live_state.display_statuses().items() if key in ids})
+            elif url.path == '/api/timings':
+                self.reply_json(200, {'records': self.server.timing_log.recent(int(query.get('limit', ['200'])[0]), query.get('category', ['all'])[0]), 'retention_bytes': TimingLog.MAX_BYTES * (TimingLog.BACKUPS + 1)})
+            elif url.path == '/api/settings':
+                self.reply_json(200, self.server.settings.public())
+            elif url.path == '/api/weather':
+                display = self.configured_display(query.get('display_id', [''])[0])
+                if not display:
+                    self.reply_json(404, {'error': 'Display was removed'})
+                else:
+                    self.weather_reply(display)
+            elif url.path in ('/api/watercan', '/api/watercan/thumbnail'):
+                self.watercan_reply(url.path.endswith('/thumbnail'), query)
+            elif len(parts) == 4 and parts[:3] == ['api', 'displays', parts[2]] and parts[3] == 'link':
+                self.reply(404, 'Use POST for display links')
+            elif url.path == '/api/panels':
+                displays = self.server.settings.effective_config()['displays'] if self.server.settings else self.server.displays
+                displays = [display for display in displays if display.get('type', 'esp32') == 'esp32']
+                self.reply_json(200, [{'id': str(i), 'name': d['name']} for i, d in enumerate(displays)])
+            elif url.path == '/api/panel-capture':
+                displays = self.server.settings.effective_config()['displays'] if self.server.settings else self.server.displays
+                displays = [display for display in displays if display.get('type', 'esp32') == 'esp32']
+                index = int(query.get('panel', ['-1'])[0])
+                if not 0 <= index < len(displays):
+                    raise ValueError('Invalid panel')
+                if not self.server.capture_lock.acquire(blocking=False):
+                    self.reply(429, b'A capture is already in progress')
+                    return
+                try:
+                    endpoint = displays[index]['url'].rstrip('/') + '/screenshot?q=0'
+                    with requests.get(endpoint, timeout=(5, 20), stream=True, allow_redirects=False) as response:
+                        if response.status_code != 200:
+                            raise ValueError('Panel capture failed')
+                        content = bytearray()
+                        for chunk in response.iter_content(65536):
+                            content.extend(chunk)
+                            if len(content) > 16 * 1024 * 1024:
+                                raise ValueError('Capture too large')
+                    with Image.open(io.BytesIO(content)) as capture:
+                        if capture.width * capture.height > 2560 * 2560:
+                            raise ValueError('Capture too large')
+                        output = io.BytesIO()
+                        capture.convert('RGB').save(output, format='PNG')
+                    self.reply(200, output.getvalue(), 'image/png')
+                except (requests.RequestException, OSError, ValueError):
+                    self.reply(502, b'Panel unavailable or screenshot invalid. Try again.')
+                finally:
+                    self.server.capture_lock.release()
+            elif url.path == '/api/preview':
+                self._preview(query)
+            elif url.path == '/api/artwork/original':
+                self._artwork(query, False)
+            elif url.path == '/api/artwork':
+                self._artwork(query, True)
+            else:
+                self.reply(404, b'Not found')
+        except (ValueError, KeyError):
+            self.reply(400, b'Invalid request')
+
+    def watercan_reply(self, thumbnail, query):
+        state = self.server.live_state.watercan
+        if thumbnail:
+            data = state.image(query.get('entity', [''])[0])
+            if data:
+                self.reply(200, data, 'image/png')
+            else:
+                self.reply(404, 'Plant thumbnail unavailable')
+        else:
+            self.reply_json(200, state.snapshot())
+
+    def operation_report(self, data, display=None):
+        if not isinstance(data, dict):
+            raise ValueError('Invalid operation report')
+        operation, client = data.get('operation_id'), data.get('client_id')
+        if not all(isinstance(value, str) and re.fullmatch(r'[0-9a-f]{32}', value) for value in (operation, client)):
+            raise ValueError('Invalid operation identity')
+        scope = 'browser:' + (display['id'] if display else 'admin')
+        target = scope + ':' + client
+        name = display['name'] if display else 'Admin preview'
+        tracker = self.server.live_state.operations
+        action = data.get('action')
+        accepted = False
+        if action == 'page_start':
+            if display and 'watercan' not in display.get('modules', []):
+                raise ValueError('Watercan is disabled for this display')
+            accepted = tracker.page(scope, client, name, 'browser', operation) == operation
+        elif action in ('observed', 'selected'):
+            if tracker.owns(operation, display.get('source_ids') if display else None):
+                accepted = tracker.target(operation, target, name, 'browser')
+                if accepted and action == 'selected':
+                    tracker.selected(operation, target)
+        elif action == 'finish':
+            outcome = data.get('outcome')
+            seconds = data.get('seconds')
+            if outcome not in ('ready', 'degraded', 'cancelled', 'timed_out') or isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not math.isfinite(seconds) or not 0 <= seconds <= 86400:
+                raise ValueError('Invalid operation completion')
+            hits, misses = data.get('cache_hits', 0), data.get('cache_misses', 0)
+            if any(isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10000 for value in (hits, misses)):
+                raise ValueError('Invalid cache counters')
+            preparation = data.get('preparation_seconds', 0)
+            if isinstance(preparation, bool) or not isinstance(preparation, (int, float)) or not math.isfinite(preparation) or not 0 <= preparation <= seconds:
+                raise ValueError('Invalid preparation duration')
+            tracker.submitted(operation, target, hits, misses)
+            accepted = tracker.finish(operation, target, outcome, seconds, preparation)
+        else:
+            raise ValueError('Invalid operation action')
+        self.reply_json(200, {'accepted': accepted})
+
+    def do_POST(self):
+        url = urlsplit(self.path)
+        try:
+            data = self.body_json()
+            if url.path == '/api/auth/setup':
+                if not self.server.settings or not self.server.settings.setup_required():
+                    raise ValueError('Setup is not available')
+                self.server.settings.create_admin(data.get('code'), data.get('username'), data.get('password'))
+                session_id, csrf = self.server.sessions.create(data.get('username'))
+                self.reply_json(200, {'ok': True, 'csrf': csrf}, {'Set-Cookie': cookie_header(session_id)})
+                return
+            if url.path == '/api/auth/login':
+                if not self.server.settings or not self.server.settings.verify_admin(data.get('username'), data.get('password')):
+                    self.reply_json(401, {'error': 'Invalid username or password'})
+                    return
+                session_id, csrf = self.server.sessions.create(data.get('username'))
+                self.reply_json(200, {'ok': True, 'csrf': csrf}, {'Set-Cookie': cookie_header(session_id)})
+                return
+            parts = url.path.strip('/').split('/')
+            if len(parts) == 4 and parts[:2] == ['api', 'wall'] and parts[3] in ('timings', 'operations'):
+                display = self.wall_display(parts[2])
+                if not display:
+                    self.reply_json(403, {'error': 'Display access expired or was replaced'})
+                    return
+                # Reject cross-site submissions; display cookies grant write-only telemetry.
+                if self.headers.get('Sec-Fetch-Site') not in (None, 'same-origin'):
+                    self.reply_json(403, {'error': 'Same-origin request required'})
+                    return
+                if parts[3] == 'operations':
+                    self.operation_report(data, display)
+                    return
+                for record in browser_records(data):
+                    self.server.timing_log.append(record, origin='browser', display=display['name'])
+                self.reply_json(200, {'ok': True})
+                return
+            session = self.require_csrf()
+            if not session:
+                return
+            if url.path == '/api/settings/backup':
+                password = data.get('current_password') if isinstance(data, dict) else None
+                if not isinstance(password, str) or not self.server.settings or not self.server.settings.verify_admin(session['username'], password):
+                    self.reply_json(403, {'error': 'Current administrator password is incorrect'})
+                    return
+                saved = self.server.settings.snapshot()
+                saved.pop('setup_code_hash', None)
+                created = datetime.now(timezone.utc)
+                document = {'format': 'media-wall-settings', 'backup_version': 1,
+                            'application_version': VERSION, 'created_at': created.isoformat(),
+                            'settings': saved}
+                filename = 'media-wall-settings-' + created.strftime('%Y%m%d-%H%M%S') + '.json'
+                self.reply(200, json.dumps(document, ensure_ascii=False, indent=2).encode('utf-8'),
+                           'application/json; charset=utf-8',
+                           {'Content-Disposition': 'attachment; filename="' + filename + '"'})
+                return
+            parts = url.path.strip('/').split('/')
+            if url.path == '/api/operations':
+                self.operation_report(data)
+                return
+            if url.path == '/api/timings':
+                for record in browser_records(data):
+                    self.server.timing_log.append(record, origin='browser')
+                self.reply_json(200, {'ok': True})
+                return
+            if url.path == '/api/displays' or (len(parts) == 4 and parts[:2] == ['api', 'displays'] and parts[3] in ('update', 'delete')):
+                self.change_display(parts, data)
+                return
+            if len(parts) == 4 and parts[:2] == ['api', 'displays'] and parts[3] == 'launch':
+                display = next((d for d in self.server.settings.snapshot()['displays'] if d['id'] == parts[2]), None)
+                if not display:
+                    raise ValueError('Unknown display')
+                code = self.server.launch_codes.issue(display)
+                self.reply_json(200, {'code': code, 'expires_in': 60})
+                return
+            if url.path == '/api/service/restart':
+                if not self.server.on_apply:
+                    self.reply_json(503, {'error': 'Display worker unavailable'})
+                    return
+                for display in self.server.settings.snapshot()['displays']:
+                    if display.get('type', 'esp32') == 'esp32':
+                        self.server.live_state.display_status(display['id'], 'applying')
+                self.server.on_apply()
+                self.reply_json(202, {'ok': True, 'message': 'Display worker restart requested'})
+                return
+            if len(parts) == 4 and parts[:2] == ['api', 'displays'] and parts[3] == 'reboot':
+                display = next((d for d in self.server.settings.snapshot()['displays']
+                                if d.get('id') == parts[2] and d.get('type', 'esp32') == 'esp32'), None)
+                if display is None:
+                    raise ValueError('Unknown ESP32 display')
+                if not self.server.on_reboot:
+                    self.reply_json(503, {'error': 'Display worker unavailable'})
+                    return
+                self.server.on_reboot(display['id'])
+                self.server.live_state.display_status(display['id'], 'applying')
+                self.reply_json(202, {'ok': True, 'message': 'Panel reboot queued'})
+                return
+            if len(parts) == 4 and parts[:2] == ['api', 'displays'] and parts[3] in ('link', 'replace-link'):
+                display_id = parts[2]
+                if parts[3] == 'replace-link':
+                    token = self.server.settings.rotate_web_token(display_id)
+                else:
+                    display = next((item for item in self.server.settings.snapshot()['displays']
+                                    if item.get('id') == display_id), None)
+                    if display is None:
+                        raise ValueError('Unknown display')
+                    token = display['web_token']
+                self.reply_json(200, {'path': f'/wall/pair/{display_id}/{token}'})
+                return
+            if url.path == '/api/auth/logout':
+                self.server.sessions.destroy(self.session_id())
+                self.reply_json(200, {'ok': True}, {'Set-Cookie': cookie_header('', 0)})
+            elif url.path == '/api/auth/password':
+                self.server.settings.change_password(data.get('current_password'), data.get('new_password'))
+                self.server.sessions.destroy_all()
+                self.reply_json(200, {'ok': True}, {'Set-Cookie': cookie_header('', 0)})
+            elif url.path == '/api/settings':
+                previous = self.server.settings.snapshot()
+                candidate = self.server.settings.candidate_from_public(data)
+                old_connections, new_connections = previous['connections'], candidate['connections']
+                for target in ('home_assistant', 'mqtt'):
+                    if old_connections[target] != new_connections[target] and (target != 'mqtt' or any(d.get('type', 'esp32') == 'esp32' for d in candidate['displays'])):
+                        _test_connection(candidate, target)
+                old_urls = {display.get('url') for display in previous['displays'] if display.get('type', 'esp32') == 'esp32'}
+                for display in candidate['displays']:
+                    if display.get('type', 'esp32') == 'esp32' and display['url'] not in old_urls:
+                        response = requests.get(display['url'].rstrip('/') + '/api/config/gui/', timeout=8)
+                        response.raise_for_status()
+                self.server.settings.save(candidate)
+                for display in candidate['displays']:
+                    if display.get('type', 'esp32') == 'esp32':
+                        self.server.live_state.display_status(display['id'], 'applying')
+                try:
+                    if self.server.on_apply:
+                        self.server.on_apply()
+                except Exception:
+                    self.server.settings.save(previous)
+                    raise
+                self.reply_json(200, {'ok': True, 'settings': self.server.settings.public()})
+            elif url.path == '/api/settings/media-players':
+                candidate = self.server.settings.snapshot()
+                incoming = data.get('connection', {})
+                for key in ('url', 'token'):
+                    if incoming.get(key):
+                        candidate['connections']['home_assistant'][key] = incoming[key]
+                from service.settings import validate_settings
+                candidate = validate_settings(candidate)
+                self.reply_json(200, {'players': _media_players(candidate)})
+            elif url.path == '/api/settings/test':
+                candidate = self.server.settings.snapshot()
+                incoming = data.get('settings')
+                if incoming:
+                    from service.settings import validate_settings
+                    for name, values in incoming.get('connections', {}).items():
+                        if name in candidate['connections']:
+                            for key, value in values.items():
+                                if value not in (None, ''):
+                                    candidate['connections'][name][key] = value
+                    candidate = validate_settings(candidate)
+                _test_connection(candidate, data.get('target'))
+                self.reply_json(200, {'ok': True, 'message': 'Connection successful'})
+            elif url.path == '/api/plex/signin/start':
+                settings = self.server.settings.snapshot()
+                pin = start_plex_signin(settings['connections']['plex']['client_id'])
+                nonce = str(pin['id'])
+                self.server.pending_plex[nonce] = {'code': pin['code'], 'expires': time.time() + 600}
+                self.reply_json(200, {'id': nonce, 'auth_url': pin['auth_url']})
+            elif url.path == '/api/plex/signin/status':
+                pending = self.server.pending_plex.get(str(data.get('id')))
+                if not pending or pending['expires'] < time.time():
+                    raise ValueError('Plex sign-in expired')
+                settings = self.server.settings.snapshot()
+                token = check_plex_signin(settings['connections']['plex']['client_id'], data.get('id'), pending['code'])
+                if token:
+                    self.server.settings.update_from_public({'connections': {'plex': {'token': token}}})
+                    self.server.pending_plex.pop(str(data.get('id')), None)
+                    if self.server.on_apply:
+                        self.server.on_apply()
+                self.reply_json(200, {'connected': bool(token)})
+            else:
+                self.reply(404, b'Not found')
+        except ValueError as error:
+            self.reply_json(400, {'error': str(error)})
+        except (requests.RequestException, OSError, RuntimeError) as error:
+            self.reply_json(502, {'error': redacted_error(error)})
+
+
+    def change_display(self, parts, data):
+        """Save a screen without touching unrelated form drafts or Web-only workers."""
+        with self.server.display_mutation_lock:
+            previous = self.server.settings.snapshot()
+            displays = previous['displays']
+            old = None
+            if len(parts) == 4:
+                old = next((d for d in displays if d['id'] == parts[2]), None)
+                if old is None:
+                    raise ValueError('Unknown display')
+            allowed = {'name', 'type', 'node', 'url', 'source_ids', 'preferred_orientation', 'modules', 'idle_weather_entity', 'weather_location_name'}
+            from service.settings import check_fields
+            check_fields(data, allowed, 'display')
+            incoming = {k: v for k, v in data.items() if k in allowed}
+            if old and parts[3] == 'delete':
+                updated = [d for d in displays if d['id'] != old['id']]
+            elif old:
+                updated = [{**d, **incoming} if d['id'] == old['id'] else d for d in displays]
+            else:
+                updated = [*displays, incoming]
+            candidate = self.server.settings.candidate_from_public({'displays': [self.server.settings._public_display(d) for d in updated]})
+            selected = next((d for d in candidate['displays'] if old and d['id'] == old['id']), None) if old else candidate['displays'][-1]
+            panel_change = (old or selected)['type'] == 'esp32' and candidate != previous
+            if selected and selected['type'] == 'esp32' and (not old or selected['url'] != old['url']):
+                response = requests.get(selected['url'] + '/api/config/gui/', timeout=8)
+                response.raise_for_status()
+            self.server.settings.save(candidate)
+            try:
+                if panel_change and self.server.on_apply:
+                    self.server.on_apply()
+            except Exception:
+                self.server.settings.save(previous)
+                raise
+            self.reply_json(200, {'ok': True, 'display': self.server.settings._public_display(selected) if selected else None,
+                                  'displays': self.server.settings.public()['displays']})
+
+
+def secrets_compare(first, second):
+    import hmac
+    return hmac.compare_digest(str(first), str(second))
+
+
+def cookie_header(value, max_age=SESSION_LIFETIME):
+    parts = [f'esp32_session={value}', 'Path=/', 'HttpOnly', 'SameSite=Strict']
+    if max_age is not None:
+        parts.append(f'Max-Age={max_age}')
+    # Explicit deployment setting; never trust arbitrary forwarded headers.
+    if os.environ.get('MEDIA_WALL_SECURE_COOKIE', '').lower() in ('1', 'true'):
+        parts.append('Secure')
+    return '; '.join(parts)
+
+
+def redacted_error(error):
+    if isinstance(error, requests.Timeout):
+        return 'Connection timed out'
+    if isinstance(error, requests.RequestException):
+        return 'Connection failed; check the address and credentials'
+    return str(error) if str(error) in ('Plex is not configured', 'TMDB is not configured', 'MQTT authentication failed') else 'Connection failed; check the address and credentials'
+
+
+def start_preview(port=8080, host='0.0.0.0', displays=(), settings=None, live_state=None, on_apply=None, on_reboot=None, timing_log=None):
+    server = ThreadingHTTPServer((host, port), PreviewHandler)
+    server.displays = tuple(displays)
+    server.timing_log = timing_log or TimingLog(settings.root if settings else Path(__file__).parent.parent / ".local" / "preview")
+    if timing_log is None:
+        original_close = server.server_close
+        def close_with_log():
+            original_close()
+            server.timing_log.close()
+        server.server_close = close_with_log
+    server.settings = settings
+    server.auth_required = settings is not None
+    server.sessions = SessionManager(data_root=settings.root if settings else None,
+                                     admin=(lambda: settings.snapshot().get('admin')) if settings else None)
+    server.live_state = live_state or LiveState()
+    if timing_log is None:
+        server.live_state.operations.sink = lambda record: server.timing_log.append(record, origin=record.get('origin', 'service'))
+    timing_stop = threading.Event()
+    def expire_operations():
+        while not timing_stop.wait(1):
+            server.live_state.operations.expire()
+    threading.Thread(target=expire_operations, daemon=True).start()
+    close_server = server.server_close
+    def close_operations():
+        timing_stop.set()
+        server.live_state.operations.cancel_pending()
+        close_server()
+    server.server_close = close_operations
+    server.on_apply = on_apply
+    server.on_reboot = on_reboot
+    server.pending_plex = {}
+    server.capture_lock = threading.Lock()
+    server.launch_codes = LaunchCodes()
+    server.display_mutation_lock = threading.Lock()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
