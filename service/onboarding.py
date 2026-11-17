@@ -120,7 +120,9 @@ def discover(settings):
         kind = 'sonos' if 'sonos' in identity else 'apple_tv' if 'apple' in identity or 'appletv' in identity else 'media'
         player = {'entity': entity, 'label': str(attrs.get('friendly_name') or entity),
                         'kind': kind, 'available': state.get('state') not in ('unavailable', 'unknown'),
-                        'area_id': hint.get('area_id') or '', 'area_name': hint.get('area_name') or ''}
+                        'area_id': hint.get('area_id') or '', 'area_name': hint.get('area_name') or '',
+                        'manufacturer': str(hint.get('manufacturer') or attrs.get('manufacturer') or '')[:100],
+                        'model': str(hint.get('model') or attrs.get('model') or '')[:100]}
         player['device_type'] = device_type(player, {key: hint.get(key) or attrs.get(key) for key in ('manufacturer', 'model')})
         players.append(player)
     return {'players': players, 'timezone': timezone, 'warning': warning}
@@ -146,6 +148,8 @@ def merge_discovery(store, discovered):
                 existing['available'] = found['available']
                 existing['kind'] = found['kind'] if found['kind'] != 'media' else playback_kind(existing.get('kind'))
                 existing['device_type'] = found.get('device_type', device_type(found))
+                for key in ('area_id', 'area_name', 'manufacturer', 'model'):
+                    existing[key] = found.get(key, '')
             else:
                 model['players'].append({**found, 'enabled': True, 'home_id': model['homes'][0]['id'], 'room_id': room_id,
                                         'source_id': 'player-' + hashlib.sha256(found['entity'].encode()).hexdigest()[:16]})

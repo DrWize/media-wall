@@ -9,6 +9,11 @@ const escapeText=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','
 const option=(value,label,selected)=>`<option value="${escapeText(value)}"${value===selected?' selected':''}>${escapeText(label)}</option>`;
 const homeOptions=selected=>model.homes.map(h=>option(h.id,h.name,selected)).join('');
 const roomOptions=(home,selected)=>option('','Unassigned',selected)+model.rooms.filter(r=>r.home_id===home).map(r=>option(r.id,r.name,selected)).join('');
+const playerType=p=>picker.types[picker.type(p)]||'Media player';
+const playerSummary=p=>`${playerType(p)} · ${picker.roomName(p,model.rooms)} · ${p.available?'Available':'Unavailable'}`;
+const displayPlayers=display=>display.source_ids==null?model.players.filter(p=>p.enabled):model.players.filter(p=>[p.source_id,p.legacy_source_id].some(id=>id&&display.source_ids.includes(id)));
+const targetName=target=>({ha:'Home Assistant',windows:'Windows',esp32:'ESP32',browser:'Browser / tablet'})[target]||'Browser / tablet';
+function playerChip(p){return `<span class="device-chip"><strong>${escapeText(p.label)}</strong><small>${escapeText(playerSummary(p))}</small></span>`;}
 async function api(path,data){
   const response=await fetch(path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(data)});
   if(response.status===401){location.replace('/login');throw Error('Sign in to resume setup.');}
@@ -105,20 +110,46 @@ function renderConnect(){
   $('plex-connect').onclick=()=>run(async()=>{await saveAction('save');const pin=await api('/api/plex/signin/start',{});$('plex-result').innerHTML=`<a href="${escapeText(pin.auth_url)}" target="_blank" rel="noopener noreferrer">Open Plex sign-in</a><p class="muted">After signing in, return here. Connection status will update automatically.</p>`;clearInterval(plexTimer);plexTimer=setInterval(async()=>{try{const result=await api('/api/plex/signin/status',{id:pin.id});if(result.connected){clearInterval(plexTimer);model=await api('/api/onboarding');render();$('status').textContent='Plex connected.';}}catch(error){clearInterval(plexTimer);showError(error);}},2500);});
 }
 function renderOrganize(){
-  $('content').innerHTML=`<h1>Organize your devices</h1><p>Keep rooms simple. These names and assignments only change Media Wall.</p><h2>Homes</h2>${model.homes.map(h=>`<div class="home-row"><input id="home-name-${h.id}" aria-label="Home name" value="${escapeText(h.name)}"><input id="home-zone-${h.id}" aria-label="Home timezone" value="${escapeText(h.timezone)}"><button data-remove-home="${h.id}" ${model.homes.length===1?'hidden':''}>Remove</button></div>`).join('')}<button id="add-home">Add home</button>
-  <h2>Rooms</h2>${model.rooms.map(r=>`<div class="room-row"><input id="room-name-${r.id}" aria-label="Room name" value="${escapeText(r.name)}"><select id="room-home-${r.id}" aria-label="Room home">${homeOptions(r.home_id)}</select><button data-remove-room="${r.id}">Remove</button></div>`).join('')}<button id="add-room">Add room</button>
-  <h2>Players</h2><label>Populate room<select id="populate-room" data-picker-context>${option('','Manage room assignments',populateRoom)}${model.rooms.map(r=>option(r.id,`${model.homes.find(h=>h.id===r.home_id)?.name||''} / ${r.name}`,populateRoom)).join('')}</select></label><p class="muted">Choose a room to add or remove its players. Exclude from Media Wall hides a device throughout the system.</p><div id="room-players"></div>
+  const homes=model.homes.map(home=>{
+    const rooms=model.rooms.filter(r=>r.home_id===home.id);
+    const roomCards=rooms.map(room=>{
+      const players=model.players.filter(p=>p.enabled&&p.room_id===room.id);
+      const walls=model.displays.filter(d=>d.room_id===room.id);
+      return `<article class="room-card"><div class="room-heading"><div><input id="room-name-${room.id}" class="room-name" aria-label="Room name" value="${escapeText(room.name)}"><select id="room-home-${room.id}" aria-label="Room home" ${model.homes.length===1?'hidden':''}>${homeOptions(room.home_id)}</select></div><div class="row"><button type="button" data-manage-room="${room.id}">Manage players</button><button type="button" data-add-wall-room="${room.id}">Add media wall</button><button type="button" class="quiet" data-remove-room="${room.id}">Remove</button></div></div><h3>Players</h3><div class="device-chips">${players.length?players.map(playerChip).join(''):'<p class="muted">No players assigned yet.</p>'}</div><h3>Media walls</h3><div class="wall-summary">${walls.length?walls.map(d=>`<span><strong>${escapeText(d.name)}</strong><small>${escapeText(targetName(d.target||(d.type==='esp32'?'esp32':'browser')))}</small></span>`).join(''):'<p class="muted">No media walls in this room.</p>'}</div></article>`;
+    }).join('');
+    return `<section class="home-group"><div class="home-heading"><h2>${escapeText(home.name)}</h2><span>${rooms.length} ${rooms.length===1?'room':'rooms'}</span></div>${roomCards||'<div class="card"><p>No rooms yet.</p></div>'}</section>`;
+  }).join('');
+  const unassigned=model.players.filter(p=>p.enabled&&!p.room_id);
+  $('content').innerHTML=`<h1>Homes, rooms and devices</h1><p>Rooms describe where devices and media walls are located. A wall can still show deliberately selected players from another room.</p>${homes}<div class="row"><button id="add-room">Add room</button><button id="add-home">Add home</button></div>
+  <section class="unassigned-card"><h2>Unassigned devices <span>${unassigned.length}</span></h2><p class="muted">New and legacy devices stay here until you choose a room. Media Wall never changes Home Assistant areas.</p><div class="device-chips">${unassigned.length?unassigned.map(playerChip).join(''):'<p class="muted">Every included device has a room.</p>'}</div><button type="button" id="manage-unassigned">Manage unassigned devices</button></section>
+  <details class="optional home-settings"><summary>Homes and timezones</summary>${model.homes.map(h=>`<div class="home-row"><input id="home-name-${h.id}" aria-label="Home name" value="${escapeText(h.name)}"><input id="home-zone-${h.id}" aria-label="Home timezone" value="${escapeText(h.timezone)}"><button data-remove-home="${h.id}" ${model.homes.length===1?'hidden':''}>Remove</button></div>`).join('')}</details>
+  <section id="player-manager" ${populateRoom||pickerStates.organize.room==='__unassigned__'?'':'hidden'}><h2>${populateRoom?`Players in ${escapeText(model.rooms.find(r=>r.id===populateRoom)?.name||'room')}`:'Unassigned devices'}</h2><p class="muted">Use clear names such as “Living room Apple TV” or “Kitchen Sonos”. Technical entity IDs remain under Device details.</p><label ${populateRoom?'':'hidden'}>Populate room<select id="populate-room" data-picker-context>${option('','Manage room assignments',populateRoom)}${model.rooms.map(r=>option(r.id,`${model.homes.find(h=>h.id===r.home_id)?.name||''} / ${r.name}`,populateRoom)).join('')}</select></label><div id="room-players"></div></section>
   <h2>TV audio associations</h2><p class="muted">Confirm a TV and speaker that belong to the same setup. This prevents duplicate TV-input audio; it does not change sound routing.</p>
   ${model.associations.map((a,i)=>model.players.some(p=>p.entity===a.tv&&p.enabled)&&model.players.some(p=>p.entity===a.speaker&&p.enabled)?`<div class="row card">${escapeText(model.players.find(p=>p.entity===a.tv)?.label)} → ${escapeText(model.players.find(p=>p.entity===a.speaker)?.label)}<button data-remove-association="${i}">Remove</button></div>`:'').join('')}
   <div class="grid"><label>TV / video player<select id="association-tv">${model.players.filter(p=>p.enabled).map(p=>option(p.entity,p.label,'')).join('')}</select></label><label>Speaker<select id="association-speaker">${model.players.filter(p=>p.enabled).map(p=>option(p.entity,p.label,'')).join('')}</select></label></div><button id="add-association">Confirm TV and speaker</button>`;
   let roomPicker=mountDevices('room-players','organize');
-  $('populate-room').onchange=()=>{populateRoom=$('populate-room').value;roomPicker.refresh();};
+  if($('populate-room'))$('populate-room').onchange=()=>{populateRoom=$('populate-room').value;roomPicker.refresh();};
   const edit=operation=>{applyLocal(collect());operation();render();scheduleSave();};
   $('add-home').onclick=()=>edit(()=>model.homes.push({id:'home-'+crypto.randomUUID().slice(0,8),name:'New home',timezone:model.homes[0].timezone}));
-  $('add-room').onclick=()=>edit(()=>model.rooms.push({id:'room-'+crypto.randomUUID().slice(0,8),name:'New room',home_id:model.homes[0].id}));
+  $('add-room').onclick=()=>{
+    const id='room-'+crypto.randomUUID().slice(0,8);
+    edit(()=>{model.rooms.push({id,name:'New room',home_id:model.homes[0].id});populateRoom=id;pickerStates.organize.room='';});
+    $(`room-name-${id}`).focus();$(`room-name-${id}`).select();
+    $('status').textContent='New room added. Name it, then choose its players below.';
+  };
   document.querySelectorAll('[data-remove-room]').forEach(b=>b.onclick=()=>edit(()=>{model.rooms=model.rooms.filter(r=>r.id!==b.dataset.removeRoom);for(const p of model.players)if(p.room_id===b.dataset.removeRoom)p.room_id='';}));
   document.querySelectorAll('[data-remove-home]').forEach(b=>b.onclick=()=>edit(()=>{const id=b.dataset.removeHome;model.homes=model.homes.filter(h=>h.id!==id);model.rooms=model.rooms.filter(r=>r.home_id!==id);for(const p of model.players)if(p.home_id===id){p.home_id=model.homes[0].id;p.room_id='';}}));
   document.querySelectorAll('[data-remove-association]').forEach(b=>b.onclick=()=>edit(()=>model.associations.splice(Number(b.dataset.removeAssociation),1)));
+  document.querySelectorAll('[data-manage-room]').forEach(b=>b.onclick=()=>{populateRoom=b.dataset.manageRoom;pickerStates.organize.room='';render();});
+  $('manage-unassigned').onclick=()=>{populateRoom='';pickerStates.organize.room='__unassigned__';pickerStates.organize.show='included';render();};
+  document.querySelectorAll('[data-add-wall-room]').forEach(b=>b.onclick=()=>run(async()=>{
+    const room=model.rooms.find(r=>r.id===b.dataset.addWallRoom);
+    clearTimeout(saveTimer);const data=collect();applyLocal(data);await saveChain.catch(()=>{});
+    model=await api('/api/onboarding',{...data,action:model.completed?'save':'next'});
+    if(model.completed)model=await api('/api/onboarding',{action:'add_display',stage:model.stage});
+    Object.assign(model.display_draft,{home_id:room.home_id,room_id:room.id,setup_step:1});
+    model=await api('/api/onboarding',{action:'save',stage:model.stage,display_draft:model.display_draft});render();
+  }));
   $('add-association').onclick=()=>{const tv=$('association-tv').value,speaker=$('association-speaker').value;if(tv===speaker){showError(Error('Choose a different TV and speaker.'));return;}edit(()=>{model.associations=model.associations.filter(a=>a.speaker!==speaker);model.associations.push({tv,speaker});});};
   for(const r of model.rooms)$(`room-home-${r.id}`).onchange=()=>edit(()=>{const home=model.rooms.find(room=>room.id===r.id).home_id;for(const p of model.players)if(p.room_id===r.id)p.home_id=home;});
 }
@@ -145,12 +176,23 @@ async function paintPreview(data,label,kind){
 function renderReady(){
   savedExtras?.destroy();
   const display=model.displays.find(d=>d.id===selectedDisplayId)||model.displays.find(d=>d.id===model.last_display_id)||model.displays.at(-1);
-  $('content').innerHTML=`<h1>Your screen is ready</h1><p>Your media display is ready. Return to any system tab to make changes.</p><label>Display<select id="saved-display">${model.displays.map(d=>option(d.id,d.name,display.id)).join('')}</select></label><div class="card launch"><h3>${escapeText(display.name)}</h3><p>${escapeText(model.rooms.find(r=>r.id===display.room_id)?.name||'Unassigned')}${display.source_ids?` · ${new Set(display.source_ids).size} players`:""}</p><div id="launch-instructions"></div><div class="row"><button id="open-display" class="primary">Open screen</button><button id="edit-display">Edit screen</button></div></div><div class="row"><button id="another">Add another screen</button><a class="button" href="/admin">Open dashboard</a></div><section class="extras"><div id="saved-screen-extras"></div></section>`;
-  $('saved-display').onchange=()=>{selectedDisplayId=$('saved-display').value;renderReady();};
-  $('edit-display').onclick=()=>run(async()=>{model=await api('/api/onboarding',{action:'edit_display',stage:model.stage,display_id:display.id});render();$('status').textContent='';});
+  const homeGroups=model.homes.map(home=>{
+    const roomGroups=[...model.rooms.filter(r=>r.home_id===home.id),{id:'',name:'Unassigned',home_id:home.id}].map(room=>{
+      const displays=model.displays.filter(d=>(d.home_id||model.homes[0].id)===home.id&&(d.room_id||'')===room.id);
+      if(!displays.length)return '';
+      return `<section class="display-room"><h2>${escapeText(room.name)}</h2><div class="display-grid">${displays.map(d=>{
+        const players=displayPlayers(d),active=d.id===display.id;
+        return `<article class="display-card${active?' selected':''}" data-display-card="${escapeText(d.id)}"><div class="display-card-heading"><div><h3>${escapeText(d.name)}</h3><p>${escapeText(targetName(d.target||(d.type==='esp32'?'esp32':'browser')))}</p></div><span class="mode-badge">${d.follow_room?'Follows room':'Specific players'}</span></div><div class="device-chips compact">${players.length?players.map(playerChip).join(''):'<p class="muted">No recognizable player assignments.</p>'}</div><div class="row"><button type="button" class="primary" data-open-display="${escapeText(d.id)}">Open</button><button type="button" data-edit-display="${escapeText(d.id)}">Edit</button></div></article>`;
+      }).join('')}</div></section>`;
+    }).join('');
+    return roomGroups?`<section class="display-home"><div class="home-heading"><h2>${escapeText(home.name)}</h2></div>${roomGroups}</section>`:'';
+  }).join('');
+  $('content').innerHTML=`<h1>Media walls</h1><p>Each wall is grouped by its physical room. Player chips show what that wall follows, even when a selected player belongs to another room.</p>${homeGroups}<div class="row"><button id="another">Add media wall</button><a class="button" href="/admin">Open dashboard</a></div><section class="card selected-wall"><h2>${escapeText(display.name)}</h2><div id="launch-instructions"></div><div id="saved-screen-extras"></div></section>`;
+  document.querySelectorAll('[data-display-card]').forEach(card=>card.onclick=event=>{if(event.target.closest('button'))return;selectedDisplayId=card.dataset.displayCard;renderReady();});
+  document.querySelectorAll('[data-edit-display]').forEach(button=>button.onclick=()=>run(async()=>{model=await api('/api/onboarding',{action:'edit_display',stage:model.stage,display_id:button.dataset.editDisplay});render();$('status').textContent='';}));
   const target=display?.target;
   $('launch-instructions').textContent=target==='ha'?'Install the Media Wall companion in Home Assistant, then paste this display’s private link into its setup. Add a Media Wall dashboard card and choose the paired display.':target==='windows'?'Use Open screen in a browser now. The Windows installer is available from the dashboard when installed on this server.':target==='esp32'?'Settings have been applied to your configured openHASP panel. Verify the physical screen; Open screen shows the browser view.':'Open this link on your tablet or browser. Bookmark the display on that device.';
-  $('open-display').onclick=()=>run(async()=>{const result=await api(`/api/displays/${display.id}/link`,{});$('launch-instructions').innerHTML=`<a href="${escapeText(result.path)}" target="_blank" rel="noopener">Open ${escapeText(display.name)}</a><p class="muted">To use another device, copy this private display link.</p>`;$('status').textContent='Display link ready.';});
+  document.querySelectorAll('[data-open-display]').forEach(button=>button.onclick=()=>run(async()=>{const selected=model.displays.find(d=>d.id===button.dataset.openDisplay),result=await api(`/api/displays/${selected.id}/link`,{});selectedDisplayId=selected.id;$('launch-instructions').innerHTML=`<a href="${escapeText(result.path)}" target="_blank" rel="noopener">Open ${escapeText(selected.name)}</a><p class="muted">To use another device, copy this private display link.</p>`;$('status').textContent='Display link ready.';}));
   $('another').onclick=()=>run(async()=>{model=await api('/api/onboarding',{action:'add_display',stage:model.stage});render();$('status').textContent='';});
   savedExtras=window.MediaWallScreenExtras.mount($('saved-screen-extras'),{display,api,
     commit:async patch=>{const result=await api(`/api/displays/${display.id}/update`,patch);

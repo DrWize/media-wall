@@ -4,10 +4,16 @@
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const type=p=>p.device_type||(['sonos','apple_tv'].includes(p.kind)?p.kind:'other');
   const roomName=(p,rooms)=>rooms.find(r=>r.id===p.room_id)?.name||'Unassigned';
+  const identity=p=>[p.manufacturer,p.model].filter(Boolean).join(' · ');
+  function duplicateLabels(players){
+    const counts=new Map();
+    for(const p of players){const key=String(p.label||'').trim().toLowerCase();if(key)counts.set(key,(counts.get(key)||0)+1);}
+    return new Set([...counts].filter(([,count])=>count>1).map(([label])=>label));
+  }
   function filter(players,rooms,state={}){
     const words=String(state.search||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
     return players.filter(p=>{
-      const text=[p.label,p.entity,types[type(p)],roomName(p,rooms),p.area_name].join(' ').toLowerCase();
+      const text=[p.label,p.entity,types[type(p)],roomName(p,rooms),p.area_name,p.manufacturer,p.model].join(' ').toLowerCase();
       return words.every(word=>text.includes(word))&&(!state.type||type(p)===state.type)&&
         (!state.room||(state.room==='__unassigned__'?!p.room_id:p.room_id===state.room))&&
         (state.show==='all'||(state.show==='excluded'?!p.enabled:p.enabled));
@@ -52,7 +58,8 @@
         const button=find(action);button.textContent=`${enabled?'Include':'Exclude'} all ${matches.length} matching devices`;
         button.disabled=!matches.some(p=>p.enabled!==enabled);
       }
-      find('rows').innerHTML=matches.length?matches.map(p=>`<div class="device-item" data-player-entity="${escape(p.entity)}">${options.row(p)}<p class="device-detail muted">${escape(types[type(p)])} · ${escape(roomName(p,options.rooms()))} · ${p.available?'Available':'Unavailable'}<br>${escape(p.entity)}</p></div>`).join(''):'<p class="muted">No matching devices. Clear filters or choose All to review excluded devices.</p>';
+      const duplicates=duplicateLabels(players);
+      find('rows').innerHTML=matches.length?matches.map(p=>`<div class="device-item" data-player-entity="${escape(p.entity)}">${options.row(p)}<p class="device-detail muted">${escape(types[type(p)])} · ${escape(roomName(p,options.rooms()))} · ${p.available?'Available':'Unavailable'}${identity(p)?`<br>${escape(identity(p))}`:''}</p>${duplicates.has(String(p.label||'').trim().toLowerCase())?'<p class="duplicate-warning">Another device has this name. Add the room or device type to make it recognizable.</p>':''}<details class="device-technical"><summary>Device details</summary><p class="muted">${escape(p.entity)}</p></details></div>`).join(''):'<p class="muted">No matching devices. Clear filters or choose All to review excluded devices.</p>';
       const impact=affectedDisplays(players,options.displays?.()||[],options.activeSourceIds?.()||[]);
       find('impact').hidden=!impact.length;
       find('impact').innerHTML=`<h3>Screens affected when you apply these exclusions</h3>${impact.map(d=>`<p>${escape(d.name)}: ${escape(d.players.join(', '))}${d.blocked?'<br><strong>Cannot apply: this screen would lose its final player. Include a player or edit the screen first.</strong>':''}</p>`).join('')}<p class="muted">${options.completed?.()?'Choose Save changes to apply.':'Review selections before finishing setup.'}</p>`;
@@ -77,6 +84,6 @@
     });
     refresh();return {refresh};
   }
-  const api={types,type,roomName,filter,affectedDisplays,setEnabled,setRoom,mount};
+  const api={types,type,roomName,identity,duplicateLabels,filter,affectedDisplays,setEnabled,setRoom,mount};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.MediaWallDevicePicker=api;
 })(typeof window==='undefined'?globalThis:window);

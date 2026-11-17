@@ -157,6 +157,8 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(found['timezone'], 'Pacific/Honolulu')
         self.assertEqual(found['players'][0]['kind'], 'sonos')
         self.assertEqual(found['players'][1]['kind'], 'apple_tv')
+        self.assertEqual(found['players'][0]['manufacturer'], 'Sonos')
+        self.assertEqual(found['players'][1]['manufacturer'], 'Apple')
         with patch('service.onboarding.requests.get', side_effect=[states, config]), patch('service.onboarding.requests.post', side_effect=ValueError('bad template')):
             self.assertTrue(discover(self.store.snapshot())['warning'])
 
@@ -183,6 +185,8 @@ class OnboardingTests(unittest.TestCase):
         with patch('service.onboarding.requests.get', side_effect=[states, config]), patch('service.onboarding.requests.post', return_value=areas):
             found = discover(self.store.snapshot())
         self.assertEqual([p['device_type'] for p in found['players']], ['chromecast'] * 3 + ['other'])
+        self.assertEqual(found['players'][0]['manufacturer'], 'Google')
+        self.assertEqual(found['players'][0]['model'], 'Chromecast Ultra')
         self.assertTrue(all(p['kind'] == 'media' for p in found['players']))
         self.assertFalse(found['players'][0]['available'])
         with patch('service.onboarding.requests.get', side_effect=[states, config]), patch('service.onboarding.requests.post', side_effect=ValueError()):

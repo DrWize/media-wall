@@ -4,7 +4,7 @@ const picker=require('../service/device-picker.js');
 const rooms=[{id:'living',name:'Living room',home_id:'home'},{id:'remote',name:'Remote rooms',home_id:'other'}];
 const players=[
   {entity:'media_player.arc',source_id:'arc',label:'Sonos Arc',kind:'sonos',enabled:true,home_id:'home',room_id:'living'},
-  {entity:'media_player.apple_tv',source_id:'tv',label:'Apple TV',kind:'apple_tv',enabled:true,home_id:'home',room_id:'living'},
+  {entity:'media_player.apple_tv',source_id:'tv',label:'Apple TV',kind:'apple_tv',manufacturer:'Apple',model:'Apple TV 4K',enabled:true,home_id:'home',room_id:'living'},
   ...Array.from({length:40},(_,i)=>({entity:`media_player.cast_${i}`,source_id:`cast-${i}`,label:`Remote Chromecast ${i}`,device_type:'chromecast',kind:'media',enabled:true,home_id:'other',room_id:i<20?'remote':''}))
 ];
 const state={search:'REMOTE chromecast',type:'chromecast',room:'remote',show:'included'};
@@ -17,6 +17,9 @@ assert.ok(players.slice(0,2).every(p=>p.enabled));
 assert.equal(picker.filter(players,rooms,{...state,show:'excluded'}).length,20);
 assert.equal(picker.filter(players,rooms,{search:'MEDIA_PLAYER.CAST_39',show:'all'}).length,1);
 assert.equal(picker.filter(players,rooms,{search:'living ROOM',show:'included'}).length,2);
+assert.equal(picker.filter(players,rooms,{search:'apple 4k',show:'included'}).length,1);
+assert.equal(picker.identity(players[1]),'Apple · Apple TV 4K');
+assert.deepEqual([...picker.duplicateLabels([...players,{...players[1],entity:'media_player.apple_tv_bedroom'}])],['apple tv']);
 assert.equal(picker.filter(players,rooms,{room:'__unassigned__',show:'all'}).length,20);
 picker.setEnabled(players,picker.filter(players,rooms,{...state,show:'excluded'}).map(p=>p.entity),true);
 assert.ok(players.every(p=>p.enabled));
