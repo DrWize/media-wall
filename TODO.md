@@ -4,6 +4,8 @@ Created 2026-10-09. The original production project has its own independent road
 
 ## Current work - 2026-11-17
 
+- 1.3.0 roadmap/version update: documented Docker/native-LXC lifecycle, local/GitHub checks, shared logos and private media history as pending. Version/tag consistency, documentation links, manifest JSON and Compose validation passed. All 25 isolated admin tests passed, including footer metadata. Local live Docker rebuilt and verified healthy at version 1.3.0, Built 2026-11-17, with existing setup retained; stopped-data backup at .local/backups/pre-1.3.0-20261117-183620/data. Companion version remains independent. No remote deployment, release tag or image publication.
+
 - GitHub source replacement 1.2.0 (2026-11-17): new local source replaces the old main tree with ordinary Git history retained. README rewritten for current Docker/account/setup/live workflow; obsolete GitHub-only deployment/docs removed. Source audit excludes private/generated data. Replacement-image verification: 283 Python tests (two intentional HA-reference skips), all 19 JavaScript suites, Compose validation, documentation links and fresh isolated Docker account/setup/footer smoke passed. No existing local or remote runtime deployment. Full evidence: docs/verification.md.
 
 - Local Docker release 1.2.0 (2026-11-17): version and Compose image tag updated; existing immutable build-date generation and admin footer reused. All 25 tests.test_admin checks passed in the isolated new image, including footer metadata. Local live container on 127.0.0.1:8084 recreated and healthy; API reports 1.2.0, image metadata reports Built 2026-11-17, existing setup retained. Stopped-data backup: .local/backups/pre-1.2.0-20261117-160941/data. No remote deployment or browser/hardware acceptance performed.
@@ -11,6 +13,41 @@ Created 2026-10-09. The original production project has its own independent road
 - Sections 0 and 1 rechecked: 320 imported paths present, private-file/pattern audit clear, dependencies consistent, 243 Python tests (two intentional skips), all 13 JS suites and isolated Chrome four-tab acceptance passed. See docs/verification.md.
 - Section 2: user authorized local Docker as the isolated Linux test target. Fresh preview runs at http://127.0.0.1:8084/login with separate data; 248 Python tests passed on Debian 13. Source release and container acceptance are recorded below; native VM/systemd acceptance still needs a separately named target. Keep later sections in roadmap order.
 - Continued sections 2 Ã¢â€ â€™ 3 Ã¢â€ â€™ 4 using local isolated tests (user choice): native helper recovery regressions, first companion milestone against clean HA 2026.10.1 and JPG logo fallback implemented. Native VM/systemd and actual browser acceptance remain open. Next: browser acceptance of HA card/editor and JPG setup/viewer, reauth/health acceptance and fresh synthetic release checks before section 5 bonuses. No connected browser was available in the tool inventory during this turn.
+
+## 1.3 roadmap
+
+Version 1.3.0 is a roadmap/version update. Every unchecked item below is planned, not implemented or accepted. This roadmap supersedes earlier VM-only direction; historical evidence remains below.
+
+### 1. Docker and native LXC application lifecycle
+
+- [ ] Keep Docker primary for development, automated tests and distribution; use the same engine/setup UI for native Debian in unprivileged Proxmox LXC under systemd, without nested Docker.
+- [ ] Support application installation, persistent settings/data, consistent backups, health verification and rollback in both deployment modes. Exclude Debian OS upgrades, Proxmox upgrades and host maintenance; check/document installation prerequisites only.
+- [ ] Use tagged GitHub releases for production application updates; provide optional main/development tracking and read-only repository access while private. Do not overwrite an active native installation with git pull.
+- [ ] Docker: prepare a versioned image, back up stopped data, recreate with the same storage/mode, verify health, and restore the previous image plus matching backup on failed activation.
+- [ ] LXC: prepare separate versioned application directories and Python environments, back up stopped data, switch the active release, restart systemd, verify health and support rollback with matching data.
+- [ ] Validate LXC fresh install, permissions, service/reboot persistence, updates, failed activation and backup restoration on a separately named test guest before claiming LXC support.
+
+### 2. Local checks and GitHub validation
+
+- [ ] Introduce correctness-focused Ruff, ESLint, ShellCheck and Compose validation; fix the baseline without a broad unrelated formatting rewrite.
+- [ ] Run local Python/JavaScript tests, Docker builds, fixture smoke checks, secret/dependency scans and logo validation; keep generated output ignored.
+- [ ] Add GitHub checks for committed-source lint, tests, secret checks and a Docker build. Local Docker script checks do not replace real LXC acceptance.
+
+### 3. Shared logo library
+
+- [ ] Prefer static transparent PNG (8-bit RGBA/sRGB), retain JPG compatibility, preserve partial alpha edges and strip unnecessary metadata. Validate actual image format, upload size and decoded dimensions; reject empty/fully transparent images. Retain the 2 MB upload limit; recommend 512-1024 px longest side.
+- [ ] Preserve aspect ratio and render consistent margins, with a preview on the actual dark background; composite transparency only for final output. Defer SVG/animation uploads.
+- [ ] Separate TV4, TV4 Play, SVT and SVT Play identities and logos. Remove current TV4/TV4 Play grouping; use exact app/channel identifiers and aliases only within the same service.
+- [ ] Keep programme/native artwork first, then local logo overrides, then approved shared logos. Share matching/fallback logic in the backend.
+- [ ] Provide explicit reviewed GitHub contributions; never publish private uploads automatically. Track source, attribution and redistribution information.
+- [ ] Before implementation, decide shared-library hosting/private access and distribution/refresh behavior. Bundle approved logos with builds initially unless a later design changes this.
+
+### 4. Recently played media and images
+
+- [ ] Design a private recently played view for movies, shows and music with posters/album artwork, playback time and source, including responsive browsing and missing-artwork states.
+- [ ] Group repeated provider state updates into meaningful playback entries; define event detection, deduplication and episode/track grouping before implementation.
+- [ ] Define persistent storage, retention/count limits, image cache limits, clear-history controls and access boundaries before implementation. Never publish household playback history or cached artwork to GitHub.
+- [ ] Validate mixed media, repeated updates, source changes, missing images, restart persistence, retention/clear behavior and responsive UI with synthetic fixtures.
 
 ## 0. Independent baseline
 
@@ -45,14 +82,14 @@ Created 2026-10-09. The original production project has its own independent road
 - [x] Verify wizard with 234-test Python regression, final 47 focused checks, all 12 JS suites and Chrome synthetic-HA flow. See docs/verification.md.
 - [x] Open fresh local test at http://127.0.0.1:8081/login using .local/onboarding-wizard/data; retain original test runtime.
 
-## 2. Own VM
+## 2. Native deployment (historical VM evidence; LXC target)
 
 - [x] User-authorized local Docker live playback test (2026-10-13): backed up private local data while stopped, activated loopback 8084 with opt-in live Compose override, verified current movie/poster decode and actual HA weather dropdown in Chrome. Web-only targets; no production changes or hardware acceptance. Use media-wall-start.ps1 -Live to retain live mode on rebuild. See docs/docker-preview.md and docs/verification.md.
 
 - [x] Prepare versioned source bundles with Linux text normalization, per-file hashes and archive checksum; verify the extracted source with 248 Python tests (two intentional skips), 13 JS suites and fresh CLI account/security/persistence smoke. See docs/verification.md.
 - [x] Use the authorized local Docker installation for isolated Debian 13 preview acceptance: fresh account, four tabs, empty connections, persistent sessions/settings/setup/MQTT identity, revocation, settings backup and stopped-runtime backup/restore. Dedicated Compose project and loopback port 8084; no production access. See docs/docker-preview.md and docs/verification.md.
 - [x] Exercise native backup/restore/activation/rollback in disposable Linux filesystems with simulated systemctl: private archives, stopped/running state, checksum/path rejection before service stop and preview-mode rollback. This is helper regression evidence, not native VM/systemd acceptance.
-- [ ] Provision a new Debian 13 amd64 VM with its own address/name/data. No VM ID/IP is currently assigned.
+- [ ] Provision a separately named unprivileged Debian 13 amd64 Proxmox LXC test guest with its own address/name/data; validate the native lifecycle defined in the 1.3 roadmap.
 - [ ] Stage inherited systemd deployment in preview mode; verify first-run account, persistence, recovery and backup/restore.
 - [ ] Configure fresh connections before live activation. Never default to existing production credentials/panel nodes.
 - [ ] Accept Web-only operation first; desktop/panel paths follow independently. Prepare tested release bundles.

@@ -1,8 +1,14 @@
 # Media Wall Platform
 
-Media-first displays for browsers, tablets and optional Windows/ESP32 clients, powered by Home Assistant. The engine runs separately from Home Assistant, on its own VM or in Docker. Provider credentials and artwork matching stay on the backend.
+Media-first displays for browsers, tablets and optional Windows/ESP32 clients, powered by Home Assistant. The engine runs separately from Home Assistant, in Docker, with native Proxmox LXC deployment planned. Provider credentials and artwork matching stay on the backend.
 
-Current source version: **1.2.0**. Docker generates an immutable build timestamp; the admin footer shows the version and build date in Europe/Stockholm time. A rebuild gets its own build date.
+Current source version: **1.3.0**. Docker generates an immutable build timestamp; the admin footer shows the version and build date in Europe/Stockholm time. A rebuild gets its own build date.
+
+## Planned work
+
+Version 1.3.0 records the next roadmap; it does not implement the features below. Docker remains the primary development, testing and distribution option. Native Proxmox LXC running the same engine under systemd is the eventual production target, pending installation/update/restore acceptance. Debian OS updates and Proxmox maintenance are outside scope.
+
+The [1.3 roadmap](TODO.md#13-roadmap) covers application updates and rollback, local linting and GitHub checks, a shared transparent-PNG logo library with separate TV4/TV4 Play/SVT/SVT Play identities, and private recently played media history with posters and album artwork. These remain pending; current uploads are JPG-only and no media-history view is included yet.
 
 ## What is included
 
@@ -72,4 +78,4 @@ See [verification evidence](docs/verification.md), [the roadmap](TODO.md), [onbo
 
 ## Repository and attribution
 
-This repository now contains Media Wall Platform 1.2.0, replacing the earlier source tree while retaining Git history. It reuses the original engine and renderer; provenance is recorded in [the reuse manifest](docs/reuse-manifest.json). Retain bundled third-party licenses and attribution. A project-wide license decision and public/HACS distribution remain future work.
+This repository contains Media Wall Platform 1.3.0. The 1.2.0 source replacement retained the earlier Git history. It reuses the original engine and renderer; provenance is recorded in [the reuse manifest](docs/reuse-manifest.json). Retain bundled third-party licenses and attribution. A project-wide license decision and public/HACS distribution remain future work.

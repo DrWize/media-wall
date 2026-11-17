@@ -1,4 +1,6 @@
-# Own VM installation
+# Native installation reference (LXC acceptance pending)
+
+The current production target is native Debian in an unprivileged Proxmox LXC, without nested Docker. These existing VM-oriented helpers are the starting point, not a validated LXC installer. Follow the 1.3 roadmap in [TODO](../TODO.md#13-roadmap) before production use. Future installation checks/documentation cover required packages; ongoing Debian/Proxmox OS updates remain outside scope. Historical VM preparation below is retained as reference.
 
 The authorized local Docker installation is also available as an [isolated Linux preview/test target](docker-preview.md). It does not complete the native VM/systemd checks below.
 

@@ -1,6 +1,8 @@
 # Local Docker preview
 
-Docker Desktop can serve as the isolated Linux development/test target. This uses the same engine and renderer as the native VM release. The own-VM product target and HA companion remain separate roadmap work.
+Docker is the primary development, testing and distribution option. Native Proxmox LXC is the eventual production target; it will use the same engine directly under systemd. Application update/backup/rollback work is planned in the [1.3 roadmap](../TODO.md#13-roadmap); Debian and Proxmox OS updates are outside scope.
+
+Docker Desktop serves as the isolated Linux development/test target. It uses the same engine and renderer as the native deployment helpers. Native LXC acceptance and remaining HA companion acceptance are separate roadmap work.
 
 From this project's directory in PowerShell:
 
@@ -37,7 +39,7 @@ Accounts, sessions and setup progress survive restart/recreation because `/data`
 Run the Python regression independently of household services:
 
 ```powershell
-docker run --rm --network none --read-only --tmpfs /tmp --entrypoint python media-wall-platform:1.2.0 -m unittest discover -s tests
+docker run --rm --network none --read-only --tmpfs /tmp --entrypoint python media-wall-platform:1.3.0 -m unittest discover -s tests
 ```
 
 Container acceptance does not verify systemd, native install/rollback scripts, VM boot or physical displays. Evidence is recorded in [verification](verification.md).

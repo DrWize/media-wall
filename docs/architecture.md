@@ -2,10 +2,10 @@
 
 ## Targets
 
-A native Debian VM owns provider credentials, persistent settings, caches, artwork selection/fallbacks and display state. A companion integration inside Home Assistant connects to the engine. The integration does not install/run the engine or duplicate TMDB/Plex logic.
+The engine owns provider credentials, persistent settings, caches, artwork selection/fallbacks and display state. Docker is the primary development, testing and distribution option; native Proxmox LXC with systemd is the eventual production target, pending acceptance. Both use the same application. Application installation/update/rollback is in scope; Debian and Proxmox OS maintenance is not. A companion integration inside Home Assistant connects to the engine. The integration does not install/run the engine or duplicate TMDB/Plex logic.
 
 ```text
-HA media players ---> VM Media Wall engine <--- TMDB / Plex
+HA media players ---> Media Wall engine <--- TMDB / Plex
                               |
                 state + artwork + shared renderer
                        /      |       \
