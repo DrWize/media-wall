@@ -1,5 +1,6 @@
 """Read-only plant discovery, normalized state and bounded thumbnail caching."""
 from __future__ import annotations
+from service.settings import display_feature_enabled
 import copy
 import hashlib
 import io
@@ -110,8 +111,9 @@ class PlantNumbers:
 
 
 class WatercanState:
-    def __init__(self, clock=time.time):
+    def __init__(self, clock=time.time, stale_seconds=600):
         self.clock = clock
+        self.stale_seconds = stale_seconds
         self.lock = threading.RLock()
         self.plants = []
         self.last_success = None
@@ -126,7 +128,7 @@ class WatercanState:
 
     def snapshot(self):
         with self.lock:
-            stale = self.last_success is None or self.clock() - self.last_success >= 30
+            stale = self.last_success is None or self.clock() - self.last_success >= self.stale_seconds
             return {'plants': copy.deepcopy(self.plants), 'last_success': self.last_success,
                     'stale': stale, 'connecting': self.last_success is None}
 
@@ -137,7 +139,7 @@ class WatercanState:
 
 
 class PlantWorker:
-    INTERVAL = 10
+    INTERVAL = 300
     MAX_IMAGE_BYTES = 8 * 1024 * 1024
     MAX_CACHE = 128
 
@@ -149,6 +151,7 @@ class PlantWorker:
         self.cache = {}  # URL -> (checked_at, version, bytes); never exposed publicly.
         self.thumbnail_outcomes = {}
         self.stop = threading.Event()
+        self.wake = threading.Event()
         self.thread = None
         self.image_thread = None
         self.image_jobs = queue.Queue(maxsize=1)
@@ -267,6 +270,9 @@ class PlantWorker:
 
     def download_photos(self, rows, by_entity, ha, success):
         for row in rows:
+            displays = self.settings.snapshot().get('displays')
+            if displays is not None and not any(display_feature_enabled(d, 'plants') for d in displays):
+                return
             if self.stop.is_set():
                 break
             picture = by_entity[row['entity_id']]['attributes'].get('entity_picture')
@@ -296,18 +302,38 @@ class PlantWorker:
             except queue.Empty:
                 continue
             try:
-                self.download_photos(*job)
+                if any(display_feature_enabled(d, 'plants') for d in self.settings.snapshot()['displays']):
+                    self.download_photos(*job)
             except (requests.RequestException, OSError, ValueError, TypeError):
                 pass
 
+    def preferences(self):
+        settings = self.settings.snapshot().get('plants', {})
+        with self.state.lock:
+            self.state.stale_seconds = settings.get('stale_seconds', 600)
+        return settings
+
+    def refresh_settings(self):
+        self.preferences()
+        self.wake.set()
+
+    def poll_cycle(self):
+        preferences = self.preferences()
+        try:
+            self.poll(download=False)
+        except (requests.RequestException, OSError, ValueError, TypeError):
+            return preferences.get('retry_seconds', 10)
+        return preferences.get('poll_seconds', self.INTERVAL)
+
     def _run(self):
         while not self.stop.is_set():
-            deadline = time.monotonic() + self.INTERVAL
-            try:
-                self.poll(download=False)
-            except (requests.RequestException, OSError, ValueError, TypeError):
-                pass  # Last successful snapshot and timestamp survive failed reads.
-            self.stop.wait(max(0, deadline-time.monotonic()))
+            self.wake.clear()
+            if not any(display_feature_enabled(d, 'plants') for d in self.settings.snapshot()['displays']):
+                self.wake.wait(1)
+                continue
+            started = time.monotonic()
+            interval = self.poll_cycle()
+            self.wake.wait(max(0, started + interval - time.monotonic()))
 
     def start(self):
         self.image_thread = threading.Thread(target=self._photos, daemon=True, name='watercan-photos')
@@ -317,6 +343,7 @@ class PlantWorker:
 
     def close(self):
         self.stop.set()
+        self.wake.set()
         if self.thread:
             self.thread.join()
         if self.image_thread:

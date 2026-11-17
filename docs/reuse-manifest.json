@@ -1,0 +1,2251 @@
+{
+  "created": "2026-10-09",
+  "source_project": "esp32-nowplaying",
+  "source_commit": "25ac770e724d26a31fcc1d1dfd6dfbc2dcea9479",
+  "source_working_tree_changes": true,
+  "snapshot": "current working tree, including selected uncommitted changes",
+  "excluded": [
+    "Git history and remote",
+    "credentials and runtime state",
+    "private configuration",
+    "compiled outputs",
+    "production operation history",
+    "root SSH setup helper"
+  ],
+  "project_changes": [
+    {
+      "recorded": "2026-11-17",
+      "summary": "Replace DrWize/media-wall main source tree with Media Wall Platform 1.2.0 while retaining Git history. Reuse local engine, renderer, onboarding, companion, tests and deployment sources. Rewrite README for current setup and update publication guidance; exclude private runtime and generated installers.",
+      "reused_paths": [
+        "service",
+        "tests",
+        "deploy",
+        "custom_components",
+        "integrations",
+        "desktop",
+        "firmware"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-17",
+      "summary": "Local Docker release 1.2.0 reuses immutable image build timestamp and shared admin footer build-date rendering.",
+      "reused_paths": [
+        "service/version.py",
+        "service/web.py",
+        "deploy/docker/Dockerfile",
+        "deploy/docker/compose.yaml"
+      ],
+      "new_paths": [],
+      "evidence": "TODO.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Shared per-screen Plants/Weather lifecycle controls with retained disabled configuration and legacy defaults. Reuses settings/onboarding/display API, workers, viewer and native scheduling via one activation helper. Existing Windows build/self-test produces ignored installer with exact Docker packaging exception and authenticated availability. File/API/fixture validation only; no GUI, Windows install or production/hardware acceptance.",
+      "reused_paths": [
+        "service/settings.py",
+        "service/web.py",
+        "service/onboarding.py",
+        "service/setup.js",
+        "service/setup.html",
+        "service/settings.js",
+        "service/settings.html",
+        "service/screen-setup.js",
+        "service/app.py",
+        "service/weather.py",
+        "service/watercan.py",
+        "service/watercan_panel.py",
+        "service/idle_pages.py",
+        "scripts/Build-Desktop.ps1",
+        "tests/test_settings_ui.js",
+        "tests/test_weather_picker_ui.js",
+        "tests/test_onboarding.py",
+        "tests/test_idle_weather.py"
+      ],
+      "new_paths": [
+        "service/screen-extras.js",
+        "service/screen-extras.css",
+        "tests/test_screen_extras.py",
+        "tests/test_screen_extras.js"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Cleaner shared admin footer: Media Wall and DrWize/year, Version and unquoted Built date, decorative GitHub icon/link. Shared stylesheet replaces page-specific footer rules, with narrow stacking and hover/focus states. File inspection and focused footer regression only; user owns visual acceptance.",
+      "reused_paths": [
+        "service/setup.html",
+        "service/settings.html",
+        "service/setup.css",
+        "service/preview.css",
+        "service/web.py",
+        "tests/test_admin.py",
+        "service/version.py"
+      ],
+      "new_paths": [
+        "service/project-footer.css"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Admin footer adds DrWize, current Stockholm year, shared application version and quoted immutable Docker build date. Server renders metadata into existing templates; generated image metadata excluded from Git/build context. Focused API/date test and local Docker browser acceptance passed.",
+      "reused_paths": [
+        "service/version.py",
+        "service/web.py",
+        "service/setup.html",
+        "service/settings.html",
+        "service/setup.css",
+        "service/preview.css",
+        "deploy/docker/Dockerfile",
+        "tests/test_admin.py"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Admin setup and Advanced settings footers link to user-supplied GitHub repository. Existing templates/styles reused; new-tab link with noopener/noreferrer and keyboard focus. Local Docker browser href/visual acceptance; live override retained.",
+      "reused_paths": [
+        "service/setup.html",
+        "service/setup.css",
+        "service/settings.html",
+        "service/preview.css"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Shared web weather layout: upper-left location with smaller date below, centered clock, upper-right current conditions, five left-column details with humidity only in its card. Consolidated container CSS switches at 700px to stacked forecasts and three-plus-two details. Synthetic responsive and authorized local Docker browser acceptance; physical renderer unchanged.",
+      "reused_paths": [
+        "service/weather.js",
+        "service/weather.css",
+        "tests/test_weather_ui.js"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "User-authorized local Docker live testing on loopback 8084. Opt-in Compose command starts inherited background workers using existing private local settings; Web-only target checked, stopped-data backup created. Live API/artwork decode and actual HA weather dropdown browser evidence verified. Production configuration and hardware untouched.",
+      "reused_paths": [
+        "deploy/docker/compose.yaml",
+        "deploy/docker/Dockerfile",
+        "service/app.py",
+        "service/settings.js",
+        "media-wall-start.ps1"
+      ],
+      "new_paths": [
+        "deploy/docker/compose.live.yaml"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Advanced settings weather dropdown reuses saved HA connection and display update API. Adds admin-only weather discovery, saved-selection preservation and refresh/error states. Filters screen save requests to editable fields to fix rejected public display metadata. Synthetic API/JS/browser verification only.",
+      "reused_paths": [
+        "service/settings.html",
+        "service/settings.js",
+        "service/web.py",
+        "tests/test_admin.py"
+      ],
+      "new_paths": [
+        "tests/test_weather_picker_ui.js"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-12",
+      "summary": "Guided player confirmation in screen setup replaces Video/Music UI with one explicit player list. Reuses HA playback scan, internal category storage, shared renderer and display security; manual fallback works without HA playback. Focused regression and isolated browser evidence recorded.",
+      "reused_paths": [
+        "service/screen-setup.js",
+        "service/setup.js",
+        "service/playback_probe.py",
+        "service/onboarding.py",
+        "tests/test_screen_setup.js"
+      ],
+      "new_paths": [
+        "tests/test_screen_setup_ui.js"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-12",
+      "summary": "Refined screen media selection into Active with stream, Active and Inactive groups across all rooms, with counts and inactive sources last. Existing HA probe, selection, credentials and shared playback engine are reused unchanged; JS regression and isolated browser evidence recorded.",
+      "reused_paths": [
+        "service/screen-setup.js",
+        "service/playback_probe.py",
+        "tests/test_screen_setup.js"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-12",
+      "summary": "Implemented approved four-step screen setup and shared read-only HA playback identification. Video/Music are display metadata; engine player types, provider matching and TV/speaker associations are preserved. Setup preview reuses the shared viewer markup/renderer. Isolated regression/browser evidence only; no production or hardware acceptance.",
+      "reused_paths": [
+        "service/onboarding.py",
+        "service/setup.js",
+        "service/setup.html",
+        "service/setup.css",
+        "service/settings.py",
+        "service/web.py",
+        "service/wall.html",
+        "service/renderer.js",
+        "service/display-menu.js"
+      ],
+      "new_paths": [
+        "service/screen-setup.js",
+        "service/playback_probe.py",
+        "service/setup-preview.css",
+        "tests/test_screen_setup.js",
+        "tests/test_playback_probe.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-12",
+      "summary": "Approved add-screen text design: Name, Room, multiple Video/Music players and Preview/create, with a shared read-only HA playback scan and manual selection. Supersedes the earlier room-first screen-creation proposal. Design only; UI/API/runtime implementation and acceptance remain pending.",
+      "reused_paths": [
+        "docs/onboarding-mockup.txt",
+        "docs/room-first-display-mockup.txt",
+        "docs/onboarding.md"
+      ],
+      "new_paths": [
+        "docs/add-screen-mockup.txt"
+      ],
+      "evidence": "TODO.md"
+    },
+    {
+      "recorded": "2026-10-11",
+      "summary": "Existing project account/onboarding and four-tab changes verified independently; original imported snapshot hashes remain historical provenance.",
+      "reused_paths": [
+        "service/app.py",
+        "service/auth.html",
+        "service/auth.js",
+        "service/settings.py",
+        "service/web.py"
+      ],
+      "new_paths": [
+        "service/onboarding.py",
+        "service/setup.html",
+        "service/setup.css",
+        "service/setup.js",
+        "tests/__init__.py",
+        "tests/fixtures.py",
+        "tests/test_onboarding.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-11",
+      "summary": "Project-local VM source bundling with private-file exclusions, Linux text normalization, per-file hashes and archive checksum. Native install/runtime acceptance remains pending.",
+      "reused_paths": [
+        "deploy/native/install.sh",
+        "deploy/native/media-wall.service",
+        "deploy/native/activate.sh",
+        "deploy/native/backup.sh",
+        "deploy/native/restore.sh"
+      ],
+      "new_paths": [
+        "scripts/build-release.py",
+        "tests/test_release.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-11",
+      "summary": "User-authorized isolated Docker Debian 13 preview using the inherited engine and renderer; preview test owns temporary timing logs for read-only Linux regression.",
+      "reused_paths": [
+        ".dockerignore",
+        "requirements-native.lock",
+        "service/app.py",
+        "service/web.py",
+        "tests/test_preview.py"
+      ],
+      "new_paths": [
+        "deploy/docker/Dockerfile",
+        "deploy/docker/compose.yaml",
+        "docs/docker-preview.md"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-11",
+      "summary": "Requested room-first Displays text mockup, using generalized Living room player labels. Design only; existing engine/UI/room and display settings unchanged.",
+      "reused_paths": [
+        "service/onboarding.py",
+        "docs/onboarding-mockup.txt"
+      ],
+      "new_paths": [
+        "docs/room-first-display-mockup.txt"
+      ],
+      "evidence": "TODO.md"
+    },
+    {
+      "recorded": "2026-10-11",
+      "summary": "Continued ordered sections 2-4 with isolated native recovery helper regression, clean-HA companion API acceptance/shared renderer extraction and private JPG channel/app logo fallback. Browser, native VM/systemd and real TV4 acceptance remain pending.",
+      "reused_paths": [
+        "deploy/native/activate.sh",
+        "deploy/native/backup.sh",
+        "deploy/native/restore.sh",
+        "deploy/native/install.sh",
+        "service/app.py",
+        "service/providers.py",
+        "service/settings.py",
+        "service/state.py",
+        "service/web.py",
+        "service/wall.js",
+        "service/wall.html",
+        "service/wall.css",
+        "service/display-menu.js",
+        "service/display-menu.css",
+        "service/display_menu.json",
+        "service/menu_assets.py",
+        "service/setup.js",
+        "service/setup.html"
+      ],
+      "new_paths": [
+        "deploy/native/validate-backup.py",
+        "scripts/verify-native-recovery.py",
+        "scripts/build-companion.py",
+        "scripts/companion-fixture.py",
+        "scripts/verify-ha-companion.py",
+        "custom_components/media_wall",
+        "service/renderer.js",
+        "service/channel_logos.py",
+        "service/channel-logos.js",
+        "tests/test_native_backup.py",
+        "tests/test_companion.py",
+        "tests/test_channel_logos.py",
+        "tests/test_channel_logos_ui.js",
+        "tests/test_renderer.js"
+      ],
+      "evidence": "docs/verification.md"
+    }
+  ],
+  "files": [
+    {
+      "path": ".dockerignore",
+      "source_sha256": "a5811f37c22c9f3012bd20e29d7a51b03e4194133f3995468527f9ec4f680314",
+      "project_initial_sha256": "a5811f37c22c9f3012bd20e29d7a51b03e4194133f3995468527f9ec4f680314",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": ".gitattributes",
+      "source_sha256": "a9553f70c5bf17430fb1e6f9190a5e3b4fbf06d3ee567e8122e640f8da9a0425",
+      "project_initial_sha256": "a9553f70c5bf17430fb1e6f9190a5e3b4fbf06d3ee567e8122e640f8da9a0425",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": ".gitignore",
+      "source_sha256": "25cce7298135f08dc0883dbcc9aa63b275947fc80f9bd0959fb6416dc0d07eba",
+      "project_initial_sha256": "5c5c115f6cbead28f9170d4eca5e0c772d1aa72b4c212c91a6ed37441a4f1a9d",
+      "modified_for_bootstrap": true
+    },
+    {
+      "path": "config/build-lock.json",
+      "source_sha256": "cc672d1ff680ae19df78ec5249a349fa99bc3ebd0791dd3eded54a35408d5217",
+      "project_initial_sha256": "cc672d1ff680ae19df78ec5249a349fa99bc3ebd0791dd3eded54a35408d5217",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "config/device.example.json",
+      "source_sha256": "4e7f42ef3eff5d75293db319262d60b18d7ade340a3accccf7cd6edd093097f4",
+      "project_initial_sha256": "4e7f42ef3eff5d75293db319262d60b18d7ade340a3accccf7cd6edd093097f4",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "config/display-service.example.yaml",
+      "source_sha256": "3c3816e8af57603fdb01eea5aa4d0ce73668be9a36ab72544c011cbb2c460823",
+      "project_initial_sha256": "3c3816e8af57603fdb01eea5aa4d0ce73668be9a36ab72544c011cbb2c460823",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "config/prototype.json",
+      "source_sha256": "e918e31f13827e1d9b7420b0863f6718923a89f79c2002428300dda4536a9053",
+      "project_initial_sha256": "87ebde80e8e69c61b59aa4a69945aecd76e18de2ba09f254d8d6800bb1c34c92",
+      "modified_for_bootstrap": true
+    },
+    {
+      "path": "deploy/native/activate.sh",
+      "source_sha256": "3d48f176d12764ed1114cc7d28905509a6b28f4e59ba54ed8cfd60ce50247a79",
+      "project_initial_sha256": "3d48f176d12764ed1114cc7d28905509a6b28f4e59ba54ed8cfd60ce50247a79",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/backup.sh",
+      "source_sha256": "40349364ae72c880058923cba4acc1058fb708a9e7b05addaf6c51b4e9a926ca",
+      "project_initial_sha256": "40349364ae72c880058923cba4acc1058fb708a9e7b05addaf6c51b4e9a926ca",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/check-updates.sh",
+      "source_sha256": "67c2f153e096bedf8e734d2489170596f401816473139554a476b7eece89955a",
+      "project_initial_sha256": "67c2f153e096bedf8e734d2489170596f401816473139554a476b7eece89955a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/environment.example",
+      "source_sha256": "e623cdfc58f75b6e22ae8163def971984db37e8676d6945aa1d569cd2ede262f",
+      "project_initial_sha256": "e623cdfc58f75b6e22ae8163def971984db37e8676d6945aa1d569cd2ede262f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/install.sh",
+      "source_sha256": "dad2e739ea24f09d348d26d385894bcaa1d0c5cebb0ed07347ca0e1a616ce96c",
+      "project_initial_sha256": "dad2e739ea24f09d348d26d385894bcaa1d0c5cebb0ed07347ca0e1a616ce96c",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/media-wall-update-review.service",
+      "source_sha256": "11bdf93aed0aec9f3dcf7b2bc965b71ab1ae31c7a375b6d60310d9b489cb3908",
+      "project_initial_sha256": "11bdf93aed0aec9f3dcf7b2bc965b71ab1ae31c7a375b6d60310d9b489cb3908",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/media-wall-update-review.timer",
+      "source_sha256": "037c24b86f4df321b42d939a3e9d215873cfbcf9c5f65957736c39d983bd3e37",
+      "project_initial_sha256": "037c24b86f4df321b42d939a3e9d215873cfbcf9c5f65957736c39d983bd3e37",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/media-wall.service",
+      "source_sha256": "b82468cb2701967d815bcfd42932d15cc40fa96b455db37b04bc60af6c1e0dc8",
+      "project_initial_sha256": "b82468cb2701967d815bcfd42932d15cc40fa96b455db37b04bc60af6c1e0dc8",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/restore.sh",
+      "source_sha256": "d567f4a4015a0ee380c0e6cd63374f7bd85eace98ffd557b2b34566a477592db",
+      "project_initial_sha256": "d567f4a4015a0ee380c0e6cd63374f7bd85eace98ffd557b2b34566a477592db",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/rollback.sh",
+      "source_sha256": "65b194192b0f8e7343b4d36a239ca000ae9587336b9a08bc547fade3f6e36439",
+      "project_initial_sha256": "65b194192b0f8e7343b4d36a239ca000ae9587336b9a08bc547fade3f6e36439",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/setup-debian.sh",
+      "source_sha256": "81d34ebf481c02c62934f2dd82528c4f505df52842a45f6c65bff0ed9a70d3b4",
+      "project_initial_sha256": "81d34ebf481c02c62934f2dd82528c4f505df52842a45f6c65bff0ed9a70d3b4",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "deploy/native/update.sh",
+      "source_sha256": "ed74f6667235f61232bd3124e26e459ca3b91d30d8baa7a4931471df177245cd",
+      "project_initial_sha256": "ed74f6667235f61232bd3124e26e459ca3b91d30d8baa7a4931471df177245cd",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "desktop/.gitignore",
+      "source_sha256": "93b29f8b9a1d76ff55de359aedd492abc6a144c30dbdc09959f4aa8deeb6ad3a",
+      "project_initial_sha256": "93b29f8b9a1d76ff55de359aedd492abc6a144c30dbdc09959f4aa8deeb6ad3a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "desktop/MediaWallDisplay/DisplayWindow.cs",
+      "source_sha256": "fc42f396a37f594a2a4d38af0c7c83b2e3f5256b8ce1199240feddf342b595be",
+      "project_initial_sha256": "fc42f396a37f594a2a4d38af0c7c83b2e3f5256b8ce1199240feddf342b595be",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "desktop/MediaWallDisplay/Installation.cs",
+      "source_sha256": "5caa281fe74d74ace55fd6501559f18c774e9ecda2e3c66fb65fb35c0b5485ff",
+      "project_initial_sha256": "5caa281fe74d74ace55fd6501559f18c774e9ecda2e3c66fb65fb35c0b5485ff",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "desktop/MediaWallDisplay/LaunchTarget.cs",
+      "source_sha256": "a62ceb32f9682e0cd70716196be0859e9125679c5fdbccbbe9ead20df61ee6de",
+      "project_initial_sha256": "a62ceb32f9682e0cd70716196be0859e9125679c5fdbccbbe9ead20df61ee6de",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "desktop/MediaWallDisplay/MediaWallDisplay.csproj",
+      "source_sha256": "23c1a3f4474d8500500efc11265c32dd26b6ee6143f00ab2e849bfd656846599",
+      "project_initial_sha256": "23c1a3f4474d8500500efc11265c32dd26b6ee6143f00ab2e849bfd656846599",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "desktop/MediaWallDisplay/Program.cs",
+      "source_sha256": "c02dce1237d12b8da7c155d84195b97ba80063bb6b7cc712735f37916dea0aaa",
+      "project_initial_sha256": "c02dce1237d12b8da7c155d84195b97ba80063bb6b7cc712735f37916dea0aaa",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "desktop/MediaWallDisplay/SelfTest.cs",
+      "source_sha256": "8c5adeb80d44c99cd257fb564d72d270a2b79e0115cd0c0004f81e0a75cfdddd",
+      "project_initial_sha256": "8c5adeb80d44c99cd257fb564d72d270a2b79e0115cd0c0004f81e0a75cfdddd",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "desktop/MediaWallDisplay/WindowPreferences.cs",
+      "source_sha256": "8b44522fa952b258bfb11877a08ecd022854de845ba7256861f9e4ce9479b1cb",
+      "project_initial_sha256": "8b44522fa952b258bfb11877a08ecd022854de845ba7256861f9e4ce9479b1cb",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "desktop/README.md",
+      "source_sha256": "f3ec1d0300024df8b4b4d430a48916e8ba72104aca7a5cc80bc98a81c7ad92a8",
+      "project_initial_sha256": "2ab0fa00f5f9c3ea2a033237c3ac7613ea28685f1e1f862b4bf0b33aa3033863",
+      "modified_for_bootstrap": true
+    },
+    {
+      "path": "firmware/sd/edge_touch.h",
+      "source_sha256": "a6be88cbc18eb077af7a9cf769c25162badaa7e621adb7967539a48969fbfbf8",
+      "project_initial_sha256": "a6be88cbc18eb077af7a9cf769c25162badaa7e621adb7967539a48969fbfbf8",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "firmware/sd/poster_sd.cpp",
+      "source_sha256": "407f1f0c0d0cd77b7c09a48bac03f01a96b0b4c7d1d34ff747c8603614e822d0",
+      "project_initial_sha256": "407f1f0c0d0cd77b7c09a48bac03f01a96b0b4c7d1d34ff747c8603614e822d0",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "firmware/sd/poster_sd.h",
+      "source_sha256": "9d39cc934591465309c6a91ee49d875a45549e5574c97252ca6d56856d18f5ff",
+      "project_initial_sha256": "9d39cc934591465309c6a91ee49d875a45549e5574c97252ca6d56856d18f5ff",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "firmware/sd/poster_sd_http.inc",
+      "source_sha256": "7484600045c0e435acfa9ef2df9752aa2c5e5ab813116c97e5ec0f65d57169eb",
+      "project_initial_sha256": "7484600045c0e435acfa9ef2df9752aa2c5e5ab813116c97e5ec0f65d57169eb",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "firmware/sd/render_timing.cpp",
+      "source_sha256": "04cdef3c2ccbd62b2a6364a23c070cae17559039ac5ee0be78b5ba12ce4492b7",
+      "project_initial_sha256": "04cdef3c2ccbd62b2a6364a23c070cae17559039ac5ee0be78b5ba12ce4492b7",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "firmware/sd/render_timing.h",
+      "source_sha256": "c490cab432693024079340d82a2eb23d173f510985acff11ee384d08ea7681ed",
+      "project_initial_sha256": "c490cab432693024079340d82a2eb23d173f510985acff11ee384d08ea7681ed",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "requirements-native.in",
+      "source_sha256": "cc053a1936a3dbf15af295e456f6ca3be0f0efb8ef4711a142a67cf8fca478ae",
+      "project_initial_sha256": "cc053a1936a3dbf15af295e456f6ca3be0f0efb8ef4711a142a67cf8fca478ae",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "requirements-native.lock",
+      "source_sha256": "64c98b4be31862db8c368ce47495af74f8c48675e496d1d6484252be15e9a6df",
+      "project_initial_sha256": "64c98b4be31862db8c368ce47495af74f8c48675e496d1d6484252be15e9a6df",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "requirements-service.txt",
+      "source_sha256": "df2483bb9c3e741dccb9b184ac0298dbecbe81d544211df72cd2c8b617f8981a",
+      "project_initial_sha256": "df2483bb9c3e741dccb9b184ac0298dbecbe81d544211df72cd2c8b617f8981a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "requirements.txt",
+      "source_sha256": "789f3e8d138e5c34e8fdf16b14d79778c81732d7419bb1eaaa7a320fc7192336",
+      "project_initial_sha256": "789f3e8d138e5c34e8fdf16b14d79778c81732d7419bb1eaaa7a320fc7192336",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/Build-Desktop.ps1",
+      "source_sha256": "7d7f0717a5f660f683ff5f264e74c6c8d9e6e6fd0cab66bd1301e7d3292f4764",
+      "project_initial_sha256": "7d7f0717a5f660f683ff5f264e74c6c8d9e6e6fd0cab66bd1301e7d3292f4764",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/Build-PC.ps1",
+      "source_sha256": "e5a45710c13e8952acb01b4cbc60d76bfd192167de627bed5370b3f7328d0377",
+      "project_initial_sha256": "e5a45710c13e8952acb01b4cbc60d76bfd192167de627bed5370b3f7328d0377",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/Build-SD.ps1",
+      "source_sha256": "255cae5342b03ccf891988dc0ed881b53d154aa0554a4e074c7386d8b5fe02d4",
+      "project_initial_sha256": "255cae5342b03ccf891988dc0ed881b53d154aa0554a4e074c7386d8b5fe02d4",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/Setup-PC.ps1",
+      "source_sha256": "1282b28a66d8778e57549ba133d22d8d4da581634ade5d86d47445bd9c036e9b",
+      "project_initial_sha256": "1282b28a66d8778e57549ba133d22d8d4da581634ade5d86d47445bd9c036e9b",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/Start-Device.ps1",
+      "source_sha256": "a75be5e01c35fac29d86c65d7c556acdd5fd40eb3d8eb6b01acbb7df56b34b80",
+      "project_initial_sha256": "a75be5e01c35fac29d86c65d7c556acdd5fd40eb3d8eb6b01acbb7df56b34b80",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/Start-PC.ps1",
+      "source_sha256": "972e248d176fd308d7b67d19ab3318d7331388aeb521d9c785826653faab7f72",
+      "project_initial_sha256": "972e248d176fd308d7b67d19ab3318d7331388aeb521d9c785826653faab7f72",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/Stop-PC.ps1",
+      "source_sha256": "076a3645f87e024e2d4f0ec3578f97c1ef0e5f64632a6588c166ae1dc420782f",
+      "project_initial_sha256": "076a3645f87e024e2d4f0ec3578f97c1ef0e5f64632a6588c166ae1dc420782f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/bridge.py",
+      "source_sha256": "10d1ee76317adc1bcd78a9f2aa1c4577f43cfee17a34d7dcf32d5072fc597c7b",
+      "project_initial_sha256": "10d1ee76317adc1bcd78a9f2aa1c4577f43cfee17a34d7dcf32d5072fc597c7b",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/capture-window.py",
+      "source_sha256": "74ad614f2efdeb490e0646d0eb63e40722304aad63bb613bcbe19a02ac28cc82",
+      "project_initial_sha256": "74ad614f2efdeb490e0646d0eb63e40722304aad63bb613bcbe19a02ac28cc82",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/export-app-icons.py",
+      "source_sha256": "7d7022d173f792bbb890d1de7750b6e9eec017f3da74c5364a86b1f78ddd9155",
+      "project_initial_sha256": "7d7022d173f792bbb890d1de7750b6e9eec017f3da74c5364a86b1f78ddd9155",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/media-model.mjs",
+      "source_sha256": "7109ae18a6ee70ff89dff0455f2a3103ef8e1aa40420cc60bd30f3265b69b0a0",
+      "project_initial_sha256": "7109ae18a6ee70ff89dff0455f2a3103ef8e1aa40420cc60bd30f3265b69b0a0",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/prepare-build.py",
+      "source_sha256": "0e3113aef37a9574a3eb25db04607382f88702254713e0b0e8e6b0ee18d39ecd",
+      "project_initial_sha256": "0e3113aef37a9574a3eb25db04607382f88702254713e0b0e8e6b0ee18d39ecd",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/prepare-sd-build.py",
+      "source_sha256": "0206cc2ee3a8c78dea0b9f9d579f1ab0b8e40be5b80b6c3d8309cb5ffe3ba6de",
+      "project_initial_sha256": "0206cc2ee3a8c78dea0b9f9d579f1ab0b8e40be5b80b6c3d8309cb5ffe3ba6de",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/profile-panel.py",
+      "source_sha256": "4f6dd6f945a3d0e5be30e9cb16e465e04fc80ab65926c87121b844aa351b6a1c",
+      "project_initial_sha256": "4f6dd6f945a3d0e5be30e9cb16e465e04fc80ab65926c87121b844aa351b6a1c",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "scripts/verify-sd-storage.py",
+      "source_sha256": "404357b87a3dab4194e1e2cfc594b7eb6d3e66d5fdce2b4cf92cb28c6f2321c0",
+      "project_initial_sha256": "404357b87a3dab4194e1e2cfc594b7eb6d3e66d5fdce2b4cf92cb28c6f2321c0",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/__init__.py",
+      "source_sha256": "857823125dc8f90eac40155455ed2ea31c99c4b5ba349e46f9d57c5727d308d0",
+      "project_initial_sha256": "857823125dc8f90eac40155455ed2ea31c99c4b5ba349e46f9d57c5727d308d0",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/admin_client.py",
+      "source_sha256": "0d4654fdcedb5fa4e1291f260e9baa690e3db1bf2d1e94a000f8e516ac04c925",
+      "project_initial_sha256": "0d4654fdcedb5fa4e1291f260e9baa690e3db1bf2d1e94a000f8e516ac04c925",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/app.py",
+      "source_sha256": "5ed21d321d0868da788ac78f5f18a3097d2af3ecfac9876a1cf55b3fd7d1d38f",
+      "project_initial_sha256": "5ed21d321d0868da788ac78f5f18a3097d2af3ecfac9876a1cf55b3fd7d1d38f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/app_icons/README.md",
+      "source_sha256": "a5b6976243a11432460d61ee7dc0f87508313d95918f8368201054f87925a6d9",
+      "project_initial_sha256": "a5b6976243a11432460d61ee7dc0f87508313d95918f8368201054f87925a6d9",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/app_icons/favicon.ico",
+      "source_sha256": "32c4faaabbb5ef3d49eca3b92638317a1fb54b6c6a51c819bc329621685e5c72",
+      "project_initial_sha256": "32c4faaabbb5ef3d49eca3b92638317a1fb54b6c6a51c819bc329621685e5c72",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/app_icons/icon-16.png",
+      "source_sha256": "60d6f0d6db23672007e9932cc4b8074f1e8daa9ab5df8d82ceb8e0f67c0197a2",
+      "project_initial_sha256": "60d6f0d6db23672007e9932cc4b8074f1e8daa9ab5df8d82ceb8e0f67c0197a2",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/app_icons/icon-180.png",
+      "source_sha256": "d3507580d860c4c40019a8c05dd96946e228a91e24f8ab3c31de869a8082c904",
+      "project_initial_sha256": "d3507580d860c4c40019a8c05dd96946e228a91e24f8ab3c31de869a8082c904",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/app_icons/icon-192.png",
+      "source_sha256": "10cbc6a4bdb55c52720c5b340aab768ee34d27063030442898fc9a7022a36387",
+      "project_initial_sha256": "10cbc6a4bdb55c52720c5b340aab768ee34d27063030442898fc9a7022a36387",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/app_icons/icon-32.png",
+      "source_sha256": "dd5f8dfbe9efbdcf72877653fc38a7cf4cc30d5d535c69093723dc1d6f0d64a9",
+      "project_initial_sha256": "dd5f8dfbe9efbdcf72877653fc38a7cf4cc30d5d535c69093723dc1d6f0d64a9",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/app_icons/icon-512.png",
+      "source_sha256": "587bdbf665f9148f115b83f2b785119f34def932496475389fd7b597701748d8",
+      "project_initial_sha256": "587bdbf665f9148f115b83f2b785119f34def932496475389fd7b597701748d8",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/app_icons/master.png",
+      "source_sha256": "37df378d058d48be9ae06fc5eb881d29fb9f38576e7eac2dd4e221b08a74aa39",
+      "project_initial_sha256": "37df378d058d48be9ae06fc5eb881d29fb9f38576e7eac2dd4e221b08a74aa39",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/auth.css",
+      "source_sha256": "c60363a9f9bba481c98e73708846c04d9543d4d9fb5db46a1d9aaa3aeaf0c1ba",
+      "project_initial_sha256": "c60363a9f9bba481c98e73708846c04d9543d4d9fb5db46a1d9aaa3aeaf0c1ba",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/auth.html",
+      "source_sha256": "68b456d0986e374af9e9f67ca2d386851b22e628c7b1a2c87adb9ec3e293ad81",
+      "project_initial_sha256": "68b456d0986e374af9e9f67ca2d386851b22e628c7b1a2c87adb9ec3e293ad81",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/auth.js",
+      "source_sha256": "25e8053ac9c96b3b3385724cbec192061e858a2fe78abb809ec05b7d78236fbf",
+      "project_initial_sha256": "25e8053ac9c96b3b3385724cbec192061e858a2fe78abb809ec05b7d78236fbf",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/display-menu.css",
+      "source_sha256": "45a835d93c5ced5390b72f2e5ac4761cf021dd9b5b0bb7282b1410ab1de53670",
+      "project_initial_sha256": "45a835d93c5ced5390b72f2e5ac4761cf021dd9b5b0bb7282b1410ab1de53670",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/display-menu.js",
+      "source_sha256": "6a3b94e71b126d7007db6214354dc40ca2ea624a3c5eef38101368ec26e96752",
+      "project_initial_sha256": "6a3b94e71b126d7007db6214354dc40ca2ea624a3c5eef38101368ec26e96752",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/display_access.py",
+      "source_sha256": "9e246ec8ffe71e61f59789e745bf730340e5632292b68d411ee5d6434bca72c3",
+      "project_initial_sha256": "9e246ec8ffe71e61f59789e745bf730340e5632292b68d411ee5d6434bca72c3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/display_menu.json",
+      "source_sha256": "d9e355ada4dd639a62df3a8a3f6e2ca5f32f33dfacad9d7aab2e21f76007ea8e",
+      "project_initial_sha256": "d9e355ada4dd639a62df3a8a3f6e2ca5f32f33dfacad9d7aab2e21f76007ea8e",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/display_menu.py",
+      "source_sha256": "d51f1acc751d2b572b6b355439a69ecdc227c4954ccc66ef08d51f4c41d97d0a",
+      "project_initial_sha256": "d51f1acc751d2b572b6b355439a69ecdc227c4954ccc66ef08d51f4c41d97d0a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/idle_pages.py",
+      "source_sha256": "a5c9757b4483e1abf9e144e438bb38c1575e3d21dfc1385f96a71ac75ec707ea",
+      "project_initial_sha256": "a5c9757b4483e1abf9e144e438bb38c1575e3d21dfc1385f96a71ac75ec707ea",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/media.py",
+      "source_sha256": "d15163ef9438bad6d6613ce6ee7223df5f36045646dad201890123dd68474269",
+      "project_initial_sha256": "d15163ef9438bad6d6613ce6ee7223df5f36045646dad201890123dd68474269",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/media_worker.py",
+      "source_sha256": "aba0d9b55eb7fef871792380519c838a84d5280f358c6e3304932b76596a0e3b",
+      "project_initial_sha256": "aba0d9b55eb7fef871792380519c838a84d5280f358c6e3304932b76596a0e3b",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/menu_assets.py",
+      "source_sha256": "7dfa79521344d8192e9782db23d4b04f86a3c3a6fbc2ebeb19a6ea73831e5956",
+      "project_initial_sha256": "7dfa79521344d8192e9782db23d4b04f86a3c3a6fbc2ebeb19a6ea73831e5956",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/native_fonts/LICENSE-Roboto.txt",
+      "source_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "project_initial_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/native_fonts/README.md",
+      "source_sha256": "ffbc9738d5ecf9a0b70c847ccef4427c71a6ae2bf42033092bfd843028cf88ee",
+      "project_initial_sha256": "ffbc9738d5ecf9a0b70c847ccef4427c71a6ae2bf42033092bfd843028cf88ee",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/native_fonts/wall-digits.ttf",
+      "source_sha256": "42e420f1b2fffaa37c75e033e99707908c2589992369d70b9636ec0359e42d73",
+      "project_initial_sha256": "42e420f1b2fffaa37c75e033e99707908c2589992369d70b9636ec0359e42d73",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/native_menu.py",
+      "source_sha256": "36dbce47fd716dcd13716c95d9959b58c1b0fa7e518dc3d594bc322733e63e2e",
+      "project_initial_sha256": "36dbce47fd716dcd13716c95d9959b58c1b0fa7e518dc3d594bc322733e63e2e",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/native_style.py",
+      "source_sha256": "40c815f5e1126fc10a83198d6eb04c713a4c3d5c534a0ee2ea2f35473bd415f3",
+      "project_initial_sha256": "40c815f5e1126fc10a83198d6eb04c713a4c3d5c534a0ee2ea2f35473bd415f3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/operations.py",
+      "source_sha256": "2bba72d9e82a2b7171437c9bad96f281fc038c0933b3f39f561c9b722f09764e",
+      "project_initial_sha256": "2bba72d9e82a2b7171437c9bad96f281fc038c0933b3f39f561c9b722f09764e",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/orientation.py",
+      "source_sha256": "38fa1b3e146ad9b755d718d70e7e208521bd962a35a6c84ce986706981abb43d",
+      "project_initial_sha256": "38fa1b3e146ad9b755d718d70e7e208521bd962a35a6c84ce986706981abb43d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/panel_http.py",
+      "source_sha256": "b3f065285f740cadb962895fc8fd5670b887fa86f8482df1204f19dc21003312",
+      "project_initial_sha256": "b3f065285f740cadb962895fc8fd5670b887fa86f8482df1204f19dc21003312",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/preview.css",
+      "source_sha256": "0a330b5133523b8088eb49207b1bc1adb565771044a9fc691d5e22899a828b94",
+      "project_initial_sha256": "0a330b5133523b8088eb49207b1bc1adb565771044a9fc691d5e22899a828b94",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/preview.html",
+      "source_sha256": "e1f48be37cd6831aa2ab5f02c9052db1805abd2dab48ff10ae1f985a1a949b61",
+      "project_initial_sha256": "e1f48be37cd6831aa2ab5f02c9052db1805abd2dab48ff10ae1f985a1a949b61",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/preview.js",
+      "source_sha256": "91b1bfc9b3b429b12edcc303bbfc734f94a768656a17834fc157973b3212a7d9",
+      "project_initial_sha256": "91b1bfc9b3b429b12edcc303bbfc734f94a768656a17834fc157973b3212a7d9",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/providers.py",
+      "source_sha256": "e919aeb4184f057d08333eea4142d6e336974662405142f8139d376654fae905",
+      "project_initial_sha256": "e919aeb4184f057d08333eea4142d6e336974662405142f8139d376654fae905",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/sd_storage.py",
+      "source_sha256": "e518baf8fee93b822174f39aaf839c66083e6d0ba13bbb237fef4febaca20157",
+      "project_initial_sha256": "e518baf8fee93b822174f39aaf839c66083e6d0ba13bbb237fef4febaca20157",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/settings.html",
+      "source_sha256": "0ef054959e46b6a11752406dd9b802c39b1e3009121f4a343b330e55ab6b8e62",
+      "project_initial_sha256": "0ef054959e46b6a11752406dd9b802c39b1e3009121f4a343b330e55ab6b8e62",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/settings.js",
+      "source_sha256": "aedcd1ff6786b927e6e1ce266919d1db06a357fc8e506dc0faaf78eaa0812383",
+      "project_initial_sha256": "aedcd1ff6786b927e6e1ce266919d1db06a357fc8e506dc0faaf78eaa0812383",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/settings.py",
+      "source_sha256": "3c195e4145c594a44e0b000c7f6c8d510b4e2214c25be194e6c7c3eb28dd9f79",
+      "project_initial_sha256": "3c195e4145c594a44e0b000c7f6c8d510b4e2214c25be194e6c7c3eb28dd9f79",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/state.py",
+      "source_sha256": "e887344dcacff5d84a5649d5cc61cfa645bd2893790885180d3c7628bf61c332",
+      "project_initial_sha256": "e887344dcacff5d84a5649d5cc61cfa645bd2893790885180d3c7628bf61c332",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/timing-admin.js",
+      "source_sha256": "5c0cabe3835930fa32163ccbed97c8ff954093acbe104397569dba6c638d42af",
+      "project_initial_sha256": "5c0cabe3835930fa32163ccbed97c8ff954093acbe104397569dba6c638d42af",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/timing-client.js",
+      "source_sha256": "3812cedd74335d9ea047834e8b62b73bff4bdd9fc265c83e64f5fe7f718abfea",
+      "project_initial_sha256": "3812cedd74335d9ea047834e8b62b73bff4bdd9fc265c83e64f5fe7f718abfea",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/timing.py",
+      "source_sha256": "71d946902a2930d74decd38b48f52065d62b3cc817b21cd02346e8d9ccdbd3a6",
+      "project_initial_sha256": "71d946902a2930d74decd38b48f52065d62b3cc817b21cd02346e8d9ccdbd3a6",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/tmdb-logo.svg",
+      "source_sha256": "9665a76b1ae401a510ec1e0ca40ddcb3b0cfe45f1d51b77a308fea0845885648",
+      "project_initial_sha256": "9665a76b1ae401a510ec1e0ca40ddcb3b0cfe45f1d51b77a308fea0845885648",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/version.py",
+      "source_sha256": "54b1951ad0c70c29ad5f87dc9749aa2b8de4d31b6b1ae444560eca92c4d336f9",
+      "project_initial_sha256": "54b1951ad0c70c29ad5f87dc9749aa2b8de4d31b6b1ae444560eca92c4d336f9",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/wall.css",
+      "source_sha256": "c9aef7ab62806943f714ed3e195151070c21bd7c3ae74235a150455d4d305482",
+      "project_initial_sha256": "c9aef7ab62806943f714ed3e195151070c21bd7c3ae74235a150455d4d305482",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/wall.html",
+      "source_sha256": "cd027f76ab3e3f43de4c9f71f076f745a0039a4376d4c0196ce73e5be4110bd1",
+      "project_initial_sha256": "cd027f76ab3e3f43de4c9f71f076f745a0039a4376d4c0196ce73e5be4110bd1",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/wall.js",
+      "source_sha256": "8689279f40ff46d2c01e12b4e7a39490fefbe9118991427711b964022b4269c6",
+      "project_initial_sha256": "8689279f40ff46d2c01e12b4e7a39490fefbe9118991427711b964022b4269c6",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/watercan.css",
+      "source_sha256": "886824beda422b43dee000f277a8449dd247902c853fbba76c5e407dc45b76e9",
+      "project_initial_sha256": "886824beda422b43dee000f277a8449dd247902c853fbba76c5e407dc45b76e9",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/watercan.js",
+      "source_sha256": "2341394a87a3923659290512c67b0e413cd919f81c2c0c41b6797772fc710528",
+      "project_initial_sha256": "2341394a87a3923659290512c67b0e413cd919f81c2c0c41b6797772fc710528",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/watercan.py",
+      "source_sha256": "cd5f83db4274f26fcd1d9f8b0aba7c92403e92cd83521795303fba365734b6fe",
+      "project_initial_sha256": "cd5f83db4274f26fcd1d9f8b0aba7c92403e92cd83521795303fba365734b6fe",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/watercan_panel.py",
+      "source_sha256": "44af406e6d70613d858b48b86974ad9f501916381ce94d745037fb3f5eb13d92",
+      "project_initial_sha256": "44af406e6d70613d858b48b86974ad9f501916381ce94d745037fb3f5eb13d92",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather.css",
+      "source_sha256": "0a0751705c641708610111c98edd34e1f57185f39cd6ec743c9c229b13a1598d",
+      "project_initial_sha256": "0a0751705c641708610111c98edd34e1f57185f39cd6ec743c9c229b13a1598d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather.js",
+      "source_sha256": "e0cdcfa4242777d2598c7bd4f756b6cec6241852ff2f11471ac959b326310c1c",
+      "project_initial_sha256": "e0cdcfa4242777d2598c7bd4f756b6cec6241852ff2f11471ac959b326310c1c",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather.py",
+      "source_sha256": "d818441209fdb3541da7dc92cc2e2f6927c749af73a4c1d49b2565f518aac0c7",
+      "project_initial_sha256": "d818441209fdb3541da7dc92cc2e2f6927c749af73a4c1d49b2565f518aac0c7",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_assets.py",
+      "source_sha256": "45e05d0bafb0edb313aadce3bc9b003cc2ff4b56fa03585dc9ae69e21ebea95d",
+      "project_initial_sha256": "45e05d0bafb0edb313aadce3bc9b003cc2ff4b56fa03585dc9ae69e21ebea95d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/LICENSE.txt",
+      "source_sha256": "f6ad70268a00f3a4dd19adf482e9ea9b2afbec9036250b5238af8d0af486e14e",
+      "project_initial_sha256": "f6ad70268a00f3a4dd19adf482e9ea9b2afbec9036250b5238af8d0af486e14e",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/README.md",
+      "source_sha256": "14ac5a214e19c25f28314b789f7c42133e86171fff6bf87dc886b92ff2def05c",
+      "project_initial_sha256": "14ac5a214e19c25f28314b789f7c42133e86171fff6bf87dc886b92ff2def05c",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/cloudy-day-1.svg",
+      "source_sha256": "2f97d743126e57ff711f73d87d8a650ede3026e12b69b79881f136b6d7cd1068",
+      "project_initial_sha256": "2f97d743126e57ff711f73d87d8a650ede3026e12b69b79881f136b6d7cd1068",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/cloudy-day-2.svg",
+      "source_sha256": "1541ee954d195778de070c9230b467c831d10f9b6186d28582e046257501e9a3",
+      "project_initial_sha256": "1541ee954d195778de070c9230b467c831d10f9b6186d28582e046257501e9a3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/cloudy-day-3.svg",
+      "source_sha256": "3f473d0b4af27d99c9bd7f31540d203aa8855920fa8a16889d165660302e220d",
+      "project_initial_sha256": "3f473d0b4af27d99c9bd7f31540d203aa8855920fa8a16889d165660302e220d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/cloudy-night-1.svg",
+      "source_sha256": "cb79b13183f18a08f391b92070fb3a8975eef46e5d9004ee39c9cc9ef60c0a79",
+      "project_initial_sha256": "cb79b13183f18a08f391b92070fb3a8975eef46e5d9004ee39c9cc9ef60c0a79",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/cloudy-night-2.svg",
+      "source_sha256": "73651dda46550cc01644f552b8af9216ec5c78f52180390b8e3642b0968cda90",
+      "project_initial_sha256": "73651dda46550cc01644f552b8af9216ec5c78f52180390b8e3642b0968cda90",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/cloudy-night-3.svg",
+      "source_sha256": "ac22f70b3a40b309dc4f16a9af6f95a6da2d63ccb295d1b60f16697f6002b7d7",
+      "project_initial_sha256": "ac22f70b3a40b309dc4f16a9af6f95a6da2d63ccb295d1b60f16697f6002b7d7",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/cloudy.svg",
+      "source_sha256": "1bbd9e7f08081ffade7b220a168cf0d19578009195bb53a7b4f31e377a81f293",
+      "project_initial_sha256": "1bbd9e7f08081ffade7b220a168cf0d19578009195bb53a7b4f31e377a81f293",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/day.svg",
+      "source_sha256": "669d81d816dd083a0d9e30a80f62ab75bc2c98cf757f37e326e806e67751cfb6",
+      "project_initial_sha256": "669d81d816dd083a0d9e30a80f62ab75bc2c98cf757f37e326e806e67751cfb6",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/fog.svg",
+      "source_sha256": "4b9b3793199256d77d62500c66669a35a4895464a94858133e0f2f0e91b1a93a",
+      "project_initial_sha256": "4b9b3793199256d77d62500c66669a35a4895464a94858133e0f2f0e91b1a93a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/hail.svg",
+      "source_sha256": "26b205c2e21941b7fb2191976555ccb77c0098e8cd201f0ca7ab22c07d484335",
+      "project_initial_sha256": "26b205c2e21941b7fb2191976555ccb77c0098e8cd201f0ca7ab22c07d484335",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/night.svg",
+      "source_sha256": "aeb4e851dd004e839d0e86fd2a40fb1e30b97e9161c7b154df772e36e020282c",
+      "project_initial_sha256": "aeb4e851dd004e839d0e86fd2a40fb1e30b97e9161c7b154df772e36e020282c",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/rainy-1.svg",
+      "source_sha256": "9aee517b1bcbb9768bcd384cf3feb94365aabbcbebfed1afcc4853af9eceb9d0",
+      "project_initial_sha256": "9aee517b1bcbb9768bcd384cf3feb94365aabbcbebfed1afcc4853af9eceb9d0",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/rainy-2.svg",
+      "source_sha256": "4af869d49a29bad6f9cc7372cd510cf059db63e6cbba70b998af265cf5e6f6cb",
+      "project_initial_sha256": "4af869d49a29bad6f9cc7372cd510cf059db63e6cbba70b998af265cf5e6f6cb",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/rainy-3.svg",
+      "source_sha256": "11e693c1d6ba4d8cafdc5ade45b4ebed63ec5eb5c066ab15dcb3b0b06a605fd5",
+      "project_initial_sha256": "11e693c1d6ba4d8cafdc5ade45b4ebed63ec5eb5c066ab15dcb3b0b06a605fd5",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/rainy-4.svg",
+      "source_sha256": "3a7e6c019e395cba1f61bec2907cba5ea898748d1f9e09e6701005081376edda",
+      "project_initial_sha256": "3a7e6c019e395cba1f61bec2907cba5ea898748d1f9e09e6701005081376edda",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/rainy-5.svg",
+      "source_sha256": "ea97028719b0b05fb24f1cbf762bffde25d98789c88423d418c30b9df2beea5f",
+      "project_initial_sha256": "ea97028719b0b05fb24f1cbf762bffde25d98789c88423d418c30b9df2beea5f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/rainy-6.svg",
+      "source_sha256": "2a6953f33c459ce96f446cade44ac907df7efe547caa536739bb5dc10b340262",
+      "project_initial_sha256": "2a6953f33c459ce96f446cade44ac907df7efe547caa536739bb5dc10b340262",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/rainy-7.svg",
+      "source_sha256": "20aca94b81c2d90b15020ba4ca047791912377d44ad9ef8279ef29a5daa22cb6",
+      "project_initial_sha256": "20aca94b81c2d90b15020ba4ca047791912377d44ad9ef8279ef29a5daa22cb6",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/sleet.svg",
+      "source_sha256": "dcfdd74f92496ff1dc726adcebb9f5ece7c869f91678168ee61e3163d3c60f5b",
+      "project_initial_sha256": "dcfdd74f92496ff1dc726adcebb9f5ece7c869f91678168ee61e3163d3c60f5b",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/snowy-1.svg",
+      "source_sha256": "ab466c4fa00083e6f39973042c79bdc5f17895ae0f1d856aa59a2309d003b452",
+      "project_initial_sha256": "ab466c4fa00083e6f39973042c79bdc5f17895ae0f1d856aa59a2309d003b452",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/snowy-2.svg",
+      "source_sha256": "f70b1d2bac1f8690131251aa28f531a0ca90b4b2f00fb3fb0721e0fe5e068dad",
+      "project_initial_sha256": "f70b1d2bac1f8690131251aa28f531a0ca90b4b2f00fb3fb0721e0fe5e068dad",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/snowy-3.svg",
+      "source_sha256": "bef4134dad73fc250455727d3dc61941c2aaa3fced02d1a90d002f413e9b05ab",
+      "project_initial_sha256": "bef4134dad73fc250455727d3dc61941c2aaa3fced02d1a90d002f413e9b05ab",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/snowy-4.svg",
+      "source_sha256": "7b3f4c48d401d60d8fdacf114817f967bfa7f82fab9d513b1d368056ea966f10",
+      "project_initial_sha256": "7b3f4c48d401d60d8fdacf114817f967bfa7f82fab9d513b1d368056ea966f10",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/snowy-5.svg",
+      "source_sha256": "49e34d520485a5709d0dd014f4530e1a4e2962cec34b644127ed128c339a65ca",
+      "project_initial_sha256": "49e34d520485a5709d0dd014f4530e1a4e2962cec34b644127ed128c339a65ca",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/snowy-6.svg",
+      "source_sha256": "03018caaef061b998a0a229a2b001d2a850ab903ca4994529872932a14a31891",
+      "project_initial_sha256": "03018caaef061b998a0a229a2b001d2a850ab903ca4994529872932a14a31891",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/storm-rain.svg",
+      "source_sha256": "26dff01cc77308030b0a1cbcf1760b82544ad272c73da3bcc40f565ee532f309",
+      "project_initial_sha256": "26dff01cc77308030b0a1cbcf1760b82544ad272c73da3bcc40f565ee532f309",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/thunder.svg",
+      "source_sha256": "9c1683cd88faa370cf822f73eea66c1409afd1c26579fa70eeed5770271919df",
+      "project_initial_sha256": "9c1683cd88faa370cf822f73eea66c1409afd1c26579fa70eeed5770271919df",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/unknown.svg",
+      "source_sha256": "907f49fcf8c3a1cbcf6ab80a295148785073a3f96262fe86b8235473c88b97e2",
+      "project_initial_sha256": "907f49fcf8c3a1cbcf6ab80a295148785073a3f96262fe86b8235473c88b97e2",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/weather-sprite.svg",
+      "source_sha256": "f848eec2f0717ee92523e95f8c098aa70a8b407198bb6824b2e92573d00ea681",
+      "project_initial_sha256": "f848eec2f0717ee92523e95f8c098aa70a8b407198bb6824b2e92573d00ea681",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/weather.svg",
+      "source_sha256": "e4b663cbe3850d46c23164576a85844eb20ec0db2a7f1e349756077e6256fa4f",
+      "project_initial_sha256": "e4b663cbe3850d46c23164576a85844eb20ec0db2a7f1e349756077e6256fa4f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/weather_sagittarius.svg",
+      "source_sha256": "9c3f5b9f240b43166a8c62562cc57506cb1ba1b18e52143e6a8909ab3910e0ae",
+      "project_initial_sha256": "9c3f5b9f240b43166a8c62562cc57506cb1ba1b18e52143e6a8909ab3910e0ae",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/weather_sunset.svg",
+      "source_sha256": "b8bb00d1313c22f4de4b296137e685a06af236750d93186c29fc645e6ba3efcf",
+      "project_initial_sha256": "b8bb00d1313c22f4de4b296137e685a06af236750d93186c29fc645e6ba3efcf",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/wind-cloud.svg",
+      "source_sha256": "8c0d0eb8df2db306784baafdd6a26c2e4615b3f6302c68fad419f2a0ced80413",
+      "project_initial_sha256": "8c0d0eb8df2db306784baafdd6a26c2e4615b3f6302c68fad419f2a0ced80413",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/animated/wind.svg",
+      "source_sha256": "87f9fb446ccf74dbdb04673d46e633a00c93ab0c3de92ea72b584b69ef661ef2",
+      "project_initial_sha256": "87f9fb446ccf74dbdb04673d46e633a00c93ab0c3de92ea72b584b69ef661ef2",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-112.png",
+      "source_sha256": "e9c8fe5ef9c8e6943d0a8d3e7b8cdd25a8501878f0880f87e0058bc8ecfe9c94",
+      "project_initial_sha256": "e9c8fe5ef9c8e6943d0a8d3e7b8cdd25a8501878f0880f87e0058bc8ecfe9c94",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-24.png",
+      "source_sha256": "46ddb55a58487af97f99d28547fc2b70e16a6d86337086c2a5a600fafc38bbc9",
+      "project_initial_sha256": "46ddb55a58487af97f99d28547fc2b70e16a6d86337086c2a5a600fafc38bbc9",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-40.png",
+      "source_sha256": "4df727768a379756b1565b341c24683ab8b49f19c301ecb89d06f3c9a18a0191",
+      "project_initial_sha256": "4df727768a379756b1565b341c24683ab8b49f19c301ecb89d06f3c9a18a0191",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-day-1-112.png",
+      "source_sha256": "458c8c8dda5b68668914701d59b9180d42441e10514b6984bdcf503d9d889468",
+      "project_initial_sha256": "458c8c8dda5b68668914701d59b9180d42441e10514b6984bdcf503d9d889468",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-day-1-24.png",
+      "source_sha256": "ead096fb44610dccde24130febe633e4d67e9d205010fe13a0625b58dd559ade",
+      "project_initial_sha256": "ead096fb44610dccde24130febe633e4d67e9d205010fe13a0625b58dd559ade",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-day-1-40.png",
+      "source_sha256": "72a578b005564d44a85ce5dc32a6d749e289bd4a680d0311375f9e99577d9360",
+      "project_initial_sha256": "72a578b005564d44a85ce5dc32a6d749e289bd4a680d0311375f9e99577d9360",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-day-2-112.png",
+      "source_sha256": "c7b1a98c1b88fb463d34e753dcf1c9c6a03cce8fb2e01795d2fde5169110e266",
+      "project_initial_sha256": "c7b1a98c1b88fb463d34e753dcf1c9c6a03cce8fb2e01795d2fde5169110e266",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-day-2-24.png",
+      "source_sha256": "b6e2edbad3512268969338a0d66480482e767c485e5ff40a3ffa476fecf07593",
+      "project_initial_sha256": "b6e2edbad3512268969338a0d66480482e767c485e5ff40a3ffa476fecf07593",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-day-2-40.png",
+      "source_sha256": "4737ea38d0819f278cfc8ebcf0a9ce903d4493ef4988d17cd34267427ec519dd",
+      "project_initial_sha256": "4737ea38d0819f278cfc8ebcf0a9ce903d4493ef4988d17cd34267427ec519dd",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-day-3-112.png",
+      "source_sha256": "ade6d3be62537eac84753ca2f9a0a58efe7a4b8ff60adddba8487a4fd8ba1fbf",
+      "project_initial_sha256": "ade6d3be62537eac84753ca2f9a0a58efe7a4b8ff60adddba8487a4fd8ba1fbf",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-day-3-24.png",
+      "source_sha256": "20b7cbd2ce3f2dbb5a1d84135d426d727b210cd100c484a2f8613ab796e3185e",
+      "project_initial_sha256": "20b7cbd2ce3f2dbb5a1d84135d426d727b210cd100c484a2f8613ab796e3185e",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-day-3-40.png",
+      "source_sha256": "22152c072fabcb5b7a4e79d01a7a38b49254f6d59b3d1dfd0e407f3c32f5b448",
+      "project_initial_sha256": "22152c072fabcb5b7a4e79d01a7a38b49254f6d59b3d1dfd0e407f3c32f5b448",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-night-1-112.png",
+      "source_sha256": "1df4a8b232cce200e34ed7885b2573a409df2b57498f9fea705174315ebab76f",
+      "project_initial_sha256": "1df4a8b232cce200e34ed7885b2573a409df2b57498f9fea705174315ebab76f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-night-1-24.png",
+      "source_sha256": "03281247ada92693351c641b31ddefe9f973a7b26eccc0637253999daf1519f7",
+      "project_initial_sha256": "03281247ada92693351c641b31ddefe9f973a7b26eccc0637253999daf1519f7",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-night-1-40.png",
+      "source_sha256": "47d300a25fc3e7da8255c540c11b45add7a19e1d81b3af8064e46c81b9ca31c5",
+      "project_initial_sha256": "47d300a25fc3e7da8255c540c11b45add7a19e1d81b3af8064e46c81b9ca31c5",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-night-2-112.png",
+      "source_sha256": "31b49de9d9c5f85dcbf7042d4262b77e8fea9eb965d96bf8fe445d37b740eaed",
+      "project_initial_sha256": "31b49de9d9c5f85dcbf7042d4262b77e8fea9eb965d96bf8fe445d37b740eaed",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-night-2-24.png",
+      "source_sha256": "1a6a02a99ea5ab5136a4eee965bdf2d684082c1401a9b95d4322e75e590cbff7",
+      "project_initial_sha256": "1a6a02a99ea5ab5136a4eee965bdf2d684082c1401a9b95d4322e75e590cbff7",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-night-2-40.png",
+      "source_sha256": "31299e2ca991d4ebcc6731a0e105e2a3b2c6f341938cb7d93c6fab2ec230ee82",
+      "project_initial_sha256": "31299e2ca991d4ebcc6731a0e105e2a3b2c6f341938cb7d93c6fab2ec230ee82",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-night-3-112.png",
+      "source_sha256": "bddc5b013edfc39553d4e4e47853859ead8d45a03d1aab50744046c87ee8f0fe",
+      "project_initial_sha256": "bddc5b013edfc39553d4e4e47853859ead8d45a03d1aab50744046c87ee8f0fe",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-night-3-24.png",
+      "source_sha256": "7febc3577b63951d231acfacabc223de5505dc21039af4724a275f0b03da116d",
+      "project_initial_sha256": "7febc3577b63951d231acfacabc223de5505dc21039af4724a275f0b03da116d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/cloudy-night-3-40.png",
+      "source_sha256": "82a14a8f821818bc6bfa495077c82d806f2779640acebb9d0559900c1e57e0e4",
+      "project_initial_sha256": "82a14a8f821818bc6bfa495077c82d806f2779640acebb9d0559900c1e57e0e4",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/day-112.png",
+      "source_sha256": "6b0723bb650dbede2e0cbd221aa698f9294a912e63c67d086e71ae8e47a4d73a",
+      "project_initial_sha256": "6b0723bb650dbede2e0cbd221aa698f9294a912e63c67d086e71ae8e47a4d73a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/day-24.png",
+      "source_sha256": "6c3fb6edb3d9235d841f7c2cc797be617b7e8f4919791dc71c88d823cff5ca12",
+      "project_initial_sha256": "6c3fb6edb3d9235d841f7c2cc797be617b7e8f4919791dc71c88d823cff5ca12",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/day-40.png",
+      "source_sha256": "4656491ea54af1f5aebbfb24d2a03a41049528a26e48cfacccfea3987e16b5d2",
+      "project_initial_sha256": "4656491ea54af1f5aebbfb24d2a03a41049528a26e48cfacccfea3987e16b5d2",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/fog-112.png",
+      "source_sha256": "4bbef83e9a4e041014d556e2b3b6fe5594f278101ee84dd649bcc684ac652e86",
+      "project_initial_sha256": "4bbef83e9a4e041014d556e2b3b6fe5594f278101ee84dd649bcc684ac652e86",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/fog-24.png",
+      "source_sha256": "adb2279684ca9a8c8b0a2e7b0de7a946f46e23c298e42f2dd7df1def70f7a003",
+      "project_initial_sha256": "adb2279684ca9a8c8b0a2e7b0de7a946f46e23c298e42f2dd7df1def70f7a003",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/fog-40.png",
+      "source_sha256": "4bf3c8f6fd0195027298d933e00233b57d5ea83c0932a812ab1a67e8dda660c7",
+      "project_initial_sha256": "4bf3c8f6fd0195027298d933e00233b57d5ea83c0932a812ab1a67e8dda660c7",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/hail-112.png",
+      "source_sha256": "95541b64848b8cf5c470e9ee1bd446c74ea84bb7aee189493cfa7287484527eb",
+      "project_initial_sha256": "95541b64848b8cf5c470e9ee1bd446c74ea84bb7aee189493cfa7287484527eb",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/hail-24.png",
+      "source_sha256": "5efe9f9d55fa25ca56daf983672b613c4024dc298deaaeaa58de8caea6d82b41",
+      "project_initial_sha256": "5efe9f9d55fa25ca56daf983672b613c4024dc298deaaeaa58de8caea6d82b41",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/hail-40.png",
+      "source_sha256": "15c9d1cda9b917cbbee63abde8e4a5ebee6e0cdb7b841aad2559df9b7f98889a",
+      "project_initial_sha256": "15c9d1cda9b917cbbee63abde8e4a5ebee6e0cdb7b841aad2559df9b7f98889a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/night-112.png",
+      "source_sha256": "e7225fe560a6b8d8a9e3180fcead184e78bf22fb8063cfcdc23112bdda663701",
+      "project_initial_sha256": "e7225fe560a6b8d8a9e3180fcead184e78bf22fb8063cfcdc23112bdda663701",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/night-24.png",
+      "source_sha256": "2f0ee8d17598fdf762d802949b84d2091e0f5b59257a00d4932708763278c412",
+      "project_initial_sha256": "2f0ee8d17598fdf762d802949b84d2091e0f5b59257a00d4932708763278c412",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/night-40.png",
+      "source_sha256": "21ca208d914de766268a16bf448b7807eed553499a9b29d7d66be04316b4ad91",
+      "project_initial_sha256": "21ca208d914de766268a16bf448b7807eed553499a9b29d7d66be04316b4ad91",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-1-112.png",
+      "source_sha256": "c57442d5d78f5f78950ef2af032ccf10f478f0db6b5f8d7d3c68e414b0108d03",
+      "project_initial_sha256": "c57442d5d78f5f78950ef2af032ccf10f478f0db6b5f8d7d3c68e414b0108d03",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-1-24.png",
+      "source_sha256": "6fe5b1ab996efd77839615d46a518b6a24e17bc0e59337f3b4470c3f1262e905",
+      "project_initial_sha256": "6fe5b1ab996efd77839615d46a518b6a24e17bc0e59337f3b4470c3f1262e905",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-1-40.png",
+      "source_sha256": "2730b47b2e882581f6e0aa1e726c01d131fb4ad538baf2eab913f8d4b448515a",
+      "project_initial_sha256": "2730b47b2e882581f6e0aa1e726c01d131fb4ad538baf2eab913f8d4b448515a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-2-112.png",
+      "source_sha256": "c0b1a0bece5f20025b8cb9949c747c959b6b7188299100cac13d19b8bbbaa402",
+      "project_initial_sha256": "c0b1a0bece5f20025b8cb9949c747c959b6b7188299100cac13d19b8bbbaa402",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-2-24.png",
+      "source_sha256": "56ee3da05486b9e8166367696f04c9941241c1b654b698c29b722898a1766285",
+      "project_initial_sha256": "56ee3da05486b9e8166367696f04c9941241c1b654b698c29b722898a1766285",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-2-40.png",
+      "source_sha256": "763df9d96941c6dc681d244c0ed9be758f18d70325298c823d7aeac0ce2b6f48",
+      "project_initial_sha256": "763df9d96941c6dc681d244c0ed9be758f18d70325298c823d7aeac0ce2b6f48",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-3-112.png",
+      "source_sha256": "ed9faa9f45614e25ec3de536b7ba40dcef2c85737d98584c9ad9517e29f694d4",
+      "project_initial_sha256": "ed9faa9f45614e25ec3de536b7ba40dcef2c85737d98584c9ad9517e29f694d4",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-3-24.png",
+      "source_sha256": "c723474f2343c94830bd232e8da37b14edfeb26ebc0eb59d80e488a64a642ec9",
+      "project_initial_sha256": "c723474f2343c94830bd232e8da37b14edfeb26ebc0eb59d80e488a64a642ec9",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-3-40.png",
+      "source_sha256": "e7b066612bf5d7a47ef74950065cc647d04d0d69e5f62426758828e1c295af15",
+      "project_initial_sha256": "e7b066612bf5d7a47ef74950065cc647d04d0d69e5f62426758828e1c295af15",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-4-112.png",
+      "source_sha256": "b5697bbba8465a1fe4332e527989ccd5f65f787ac88d3cb85b8d0282e83a9f4b",
+      "project_initial_sha256": "b5697bbba8465a1fe4332e527989ccd5f65f787ac88d3cb85b8d0282e83a9f4b",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-4-24.png",
+      "source_sha256": "1868889267c4e6b244cdee4eac85fded06e9c9138678e79a687cad6918f241c7",
+      "project_initial_sha256": "1868889267c4e6b244cdee4eac85fded06e9c9138678e79a687cad6918f241c7",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-4-40.png",
+      "source_sha256": "2946dc3aafe18f4446ca8fc088923744651a8ba32251508f866730d025802bda",
+      "project_initial_sha256": "2946dc3aafe18f4446ca8fc088923744651a8ba32251508f866730d025802bda",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-5-112.png",
+      "source_sha256": "157797505fec9e5fb51560930dbb98cffc305251b6be200ada7a3690a8283116",
+      "project_initial_sha256": "157797505fec9e5fb51560930dbb98cffc305251b6be200ada7a3690a8283116",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-5-24.png",
+      "source_sha256": "645db7c22300b10142c78fc3be1045b61c11ae607e3a8e8fd07d8c6cb35e20c3",
+      "project_initial_sha256": "645db7c22300b10142c78fc3be1045b61c11ae607e3a8e8fd07d8c6cb35e20c3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-5-40.png",
+      "source_sha256": "04058a3fd7a519f1813834aced73e542e90ae1c5179b9a2dc49246e8b497dba6",
+      "project_initial_sha256": "04058a3fd7a519f1813834aced73e542e90ae1c5179b9a2dc49246e8b497dba6",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-6-112.png",
+      "source_sha256": "5a4a2b2f8590a79530a101864f885ef1facb30813f65d3b456103d5747efe6b2",
+      "project_initial_sha256": "5a4a2b2f8590a79530a101864f885ef1facb30813f65d3b456103d5747efe6b2",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-6-24.png",
+      "source_sha256": "fcaaef5ed25f74fe1b8e477dfcb817aa24139550ebe05eb5692cbd9155a74dab",
+      "project_initial_sha256": "fcaaef5ed25f74fe1b8e477dfcb817aa24139550ebe05eb5692cbd9155a74dab",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-6-40.png",
+      "source_sha256": "40e2eaa9497ef7e7dd260aab89d79febe1753fe53497567cc4776053180ac0e5",
+      "project_initial_sha256": "40e2eaa9497ef7e7dd260aab89d79febe1753fe53497567cc4776053180ac0e5",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-7-112.png",
+      "source_sha256": "4c821cbd01ae26271c56d546ead1ed45480232b7fc8f13295b1f4eaa3b6e0314",
+      "project_initial_sha256": "4c821cbd01ae26271c56d546ead1ed45480232b7fc8f13295b1f4eaa3b6e0314",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-7-24.png",
+      "source_sha256": "d55f809ded06afd28fee83d44cf05e9fb4bec0c1ba80f0e62cd82c68f664711f",
+      "project_initial_sha256": "d55f809ded06afd28fee83d44cf05e9fb4bec0c1ba80f0e62cd82c68f664711f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/rainy-7-40.png",
+      "source_sha256": "c38e16c4683db4f9d109dc74dc41659c9230e263e22f7c6475aaa5e2fae52b67",
+      "project_initial_sha256": "c38e16c4683db4f9d109dc74dc41659c9230e263e22f7c6475aaa5e2fae52b67",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/sleet-112.png",
+      "source_sha256": "aa56f71c6ce02423d3aa004823ebd0117d4862787c4ac7543158696a6ecddc73",
+      "project_initial_sha256": "aa56f71c6ce02423d3aa004823ebd0117d4862787c4ac7543158696a6ecddc73",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/sleet-24.png",
+      "source_sha256": "1bd2bd09d0dc0d89df8084983c9a24fc157d1bd3ce465a14578bbaed0d585960",
+      "project_initial_sha256": "1bd2bd09d0dc0d89df8084983c9a24fc157d1bd3ce465a14578bbaed0d585960",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/sleet-40.png",
+      "source_sha256": "e67c374f1db0efe6ce77d81493bc25b179b2e4a73d3afcd933175b8025dd3bea",
+      "project_initial_sha256": "e67c374f1db0efe6ce77d81493bc25b179b2e4a73d3afcd933175b8025dd3bea",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-1-112.png",
+      "source_sha256": "82a65778b209f5ac51e775eeba52616e8dc49b179a34302fe3710d87da11b865",
+      "project_initial_sha256": "82a65778b209f5ac51e775eeba52616e8dc49b179a34302fe3710d87da11b865",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-1-24.png",
+      "source_sha256": "304142406e49d6b28ff308347ec764f2616cff51556288b1e409c320c2502d50",
+      "project_initial_sha256": "304142406e49d6b28ff308347ec764f2616cff51556288b1e409c320c2502d50",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-1-40.png",
+      "source_sha256": "a04d0151e0a854719f58af925cd68cbfe91a567bcc8d62ad68c9b5715145ab2d",
+      "project_initial_sha256": "a04d0151e0a854719f58af925cd68cbfe91a567bcc8d62ad68c9b5715145ab2d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-2-112.png",
+      "source_sha256": "ff7355fcac663e7e975b7fae1386723dda3dc77eebcb49a3cb8e7554123d6acd",
+      "project_initial_sha256": "ff7355fcac663e7e975b7fae1386723dda3dc77eebcb49a3cb8e7554123d6acd",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-2-24.png",
+      "source_sha256": "9629cd0ac4be7edaa408bd864f1eac23ac8419c5ff0f1a78ebae97ec2ad13cc0",
+      "project_initial_sha256": "9629cd0ac4be7edaa408bd864f1eac23ac8419c5ff0f1a78ebae97ec2ad13cc0",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-2-40.png",
+      "source_sha256": "043d040c51b540251e0b6ce98a254731bbd6ed752357bdab86c252ea2e24a894",
+      "project_initial_sha256": "043d040c51b540251e0b6ce98a254731bbd6ed752357bdab86c252ea2e24a894",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-3-112.png",
+      "source_sha256": "c506b68a024c1f0c1914897388c1823a34a2d5f01ac1d9e4ca988418891ae988",
+      "project_initial_sha256": "c506b68a024c1f0c1914897388c1823a34a2d5f01ac1d9e4ca988418891ae988",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-3-24.png",
+      "source_sha256": "b9ca85c91f8d1c0dca26fde04cc666ec832d2c49d3e04bf33cba8d521096419d",
+      "project_initial_sha256": "b9ca85c91f8d1c0dca26fde04cc666ec832d2c49d3e04bf33cba8d521096419d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-3-40.png",
+      "source_sha256": "8ca726e2655a397c4546287abfc0899635a8274fa19aa79b6b7f43d6ab8106d3",
+      "project_initial_sha256": "8ca726e2655a397c4546287abfc0899635a8274fa19aa79b6b7f43d6ab8106d3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-4-112.png",
+      "source_sha256": "ee0f3a4d48ac3a96ac8df51d105e311d7948452ac2abffbd3c3af98f4ab64891",
+      "project_initial_sha256": "ee0f3a4d48ac3a96ac8df51d105e311d7948452ac2abffbd3c3af98f4ab64891",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-4-24.png",
+      "source_sha256": "94520a09c7a0b3af68de4e9a1e1f2ae29e7f298fb3d3f23066a860302de94d81",
+      "project_initial_sha256": "94520a09c7a0b3af68de4e9a1e1f2ae29e7f298fb3d3f23066a860302de94d81",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-4-40.png",
+      "source_sha256": "ecf61bab4b0f2020a275ff93e8224aa0afb413a7be5761d33d5b9933230752f4",
+      "project_initial_sha256": "ecf61bab4b0f2020a275ff93e8224aa0afb413a7be5761d33d5b9933230752f4",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-5-112.png",
+      "source_sha256": "cd1f4b2d6d9a4426cbd8d3d85eba42ae61fcfd747509e5f9e4772d1d53c31cb8",
+      "project_initial_sha256": "cd1f4b2d6d9a4426cbd8d3d85eba42ae61fcfd747509e5f9e4772d1d53c31cb8",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-5-24.png",
+      "source_sha256": "f7bd7fb16a259129dcba133a6cdb11a9a8ed2c6c761ac722f0debbbceb6e324b",
+      "project_initial_sha256": "f7bd7fb16a259129dcba133a6cdb11a9a8ed2c6c761ac722f0debbbceb6e324b",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-5-40.png",
+      "source_sha256": "06149b90da4bcb3d42c46507a725309a3e8a8e0ee2c62a9b0fbe16a96ee50c78",
+      "project_initial_sha256": "06149b90da4bcb3d42c46507a725309a3e8a8e0ee2c62a9b0fbe16a96ee50c78",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-6-112.png",
+      "source_sha256": "86edde3044d4d21c914b505d678d00390aa9e7569e8626f444d9f3da74ad33c8",
+      "project_initial_sha256": "86edde3044d4d21c914b505d678d00390aa9e7569e8626f444d9f3da74ad33c8",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-6-24.png",
+      "source_sha256": "aabb4ea7f95a013b444082be49fa52bab3f733debf75d5a5bbc159c0243bcdd6",
+      "project_initial_sha256": "aabb4ea7f95a013b444082be49fa52bab3f733debf75d5a5bbc159c0243bcdd6",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/snowy-6-40.png",
+      "source_sha256": "74c530c5a319c8b23d545e0465b1311186ad6e39c3769baf035909d1d8f63b5f",
+      "project_initial_sha256": "74c530c5a319c8b23d545e0465b1311186ad6e39c3769baf035909d1d8f63b5f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/storm-rain-112.png",
+      "source_sha256": "6483dc406d9a420d84b4c11cd8fdd78a0f32ef0446d94719f170755507905176",
+      "project_initial_sha256": "6483dc406d9a420d84b4c11cd8fdd78a0f32ef0446d94719f170755507905176",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/storm-rain-24.png",
+      "source_sha256": "36275bd63ec22d33c42227f586be22e809a646639dfdce269e408606fc0bffee",
+      "project_initial_sha256": "36275bd63ec22d33c42227f586be22e809a646639dfdce269e408606fc0bffee",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/storm-rain-40.png",
+      "source_sha256": "086286860fb81f0cfd50ddd8a902d356bc658c9f4701215a4a80a495435d7f91",
+      "project_initial_sha256": "086286860fb81f0cfd50ddd8a902d356bc658c9f4701215a4a80a495435d7f91",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/thunder-112.png",
+      "source_sha256": "5de95d763e79ab3693c6705dce4728b808b68b665cc9036d93bfec490ae62a4d",
+      "project_initial_sha256": "5de95d763e79ab3693c6705dce4728b808b68b665cc9036d93bfec490ae62a4d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/thunder-24.png",
+      "source_sha256": "308d45c7ef4b9f42966d27d74ef6c384f10028de4d62bf3ec3efc1383f0840c7",
+      "project_initial_sha256": "308d45c7ef4b9f42966d27d74ef6c384f10028de4d62bf3ec3efc1383f0840c7",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/thunder-40.png",
+      "source_sha256": "e3aae7d8782af51bb95edda083459e685073fef6cd640178636efa96e76b60cb",
+      "project_initial_sha256": "e3aae7d8782af51bb95edda083459e685073fef6cd640178636efa96e76b60cb",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/unknown-112.png",
+      "source_sha256": "5b89e5ecac561ac467c65625d80be49d0f2c20b63d37ede41a7a4123749a3978",
+      "project_initial_sha256": "5b89e5ecac561ac467c65625d80be49d0f2c20b63d37ede41a7a4123749a3978",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/unknown-24.png",
+      "source_sha256": "93098c210a945ce7dd40575ba285154d35302666000a700438cb27d097392631",
+      "project_initial_sha256": "93098c210a945ce7dd40575ba285154d35302666000a700438cb27d097392631",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/unknown-40.png",
+      "source_sha256": "3470f1ba57236ebe9cf389574eff0e21356d7034ba0d14d6ffa13290ed4c8428",
+      "project_initial_sha256": "3470f1ba57236ebe9cf389574eff0e21356d7034ba0d14d6ffa13290ed4c8428",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather-112.png",
+      "source_sha256": "151a16ec0a379912463fa93cb1847f26ea4d1e74b2c45090191f430b76c1dd4d",
+      "project_initial_sha256": "151a16ec0a379912463fa93cb1847f26ea4d1e74b2c45090191f430b76c1dd4d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather-24.png",
+      "source_sha256": "1a800b8443dc5556463504c6443038e8123cd8853b570ad9fefc4d40f2386f47",
+      "project_initial_sha256": "1a800b8443dc5556463504c6443038e8123cd8853b570ad9fefc4d40f2386f47",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather-40.png",
+      "source_sha256": "ae622e5b14ed7507d7d003b5ff80e1903fa670e04a06ed96df47eb802fc573ba",
+      "project_initial_sha256": "ae622e5b14ed7507d7d003b5ff80e1903fa670e04a06ed96df47eb802fc573ba",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather-sprite-112.png",
+      "source_sha256": "2e6a549ea452087204d113d37b5e802f7159e103462b03618b406135bb2cdabb",
+      "project_initial_sha256": "2e6a549ea452087204d113d37b5e802f7159e103462b03618b406135bb2cdabb",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather-sprite-24.png",
+      "source_sha256": "5aedd920f20e2f8b98766851c48913bbaa6f7079601d427e0b971b774d068d96",
+      "project_initial_sha256": "5aedd920f20e2f8b98766851c48913bbaa6f7079601d427e0b971b774d068d96",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather-sprite-40.png",
+      "source_sha256": "d79892dee7d52d36d8ce40247ebce1fea5327e0b2dbda1c59689a5d3a6a4ff62",
+      "project_initial_sha256": "d79892dee7d52d36d8ce40247ebce1fea5327e0b2dbda1c59689a5d3a6a4ff62",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather_sagittarius-112.png",
+      "source_sha256": "f358ab77b5edbf29c4d6b63d5113c67900a5a6ea5dcdfd9108b84fdeee67b1c3",
+      "project_initial_sha256": "f358ab77b5edbf29c4d6b63d5113c67900a5a6ea5dcdfd9108b84fdeee67b1c3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather_sagittarius-24.png",
+      "source_sha256": "9249a1c9c4d1078b0b2793fe3491ba273a9f982e2ceafe00292cc319b6f17662",
+      "project_initial_sha256": "9249a1c9c4d1078b0b2793fe3491ba273a9f982e2ceafe00292cc319b6f17662",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather_sagittarius-40.png",
+      "source_sha256": "f1a1073cc9eb2974dfe0c4fe98429df707bbb49241da9a42349b3879779fe629",
+      "project_initial_sha256": "f1a1073cc9eb2974dfe0c4fe98429df707bbb49241da9a42349b3879779fe629",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather_sunset-112.png",
+      "source_sha256": "d64044e89d0497ae1cc1720ebbfbb4a49e06064bd08c320e129890eda0708d21",
+      "project_initial_sha256": "d64044e89d0497ae1cc1720ebbfbb4a49e06064bd08c320e129890eda0708d21",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather_sunset-24.png",
+      "source_sha256": "17013ace396a4372001cddc0ef2c470c33365b17315140e9de7eb96a56f71ca0",
+      "project_initial_sha256": "17013ace396a4372001cddc0ef2c470c33365b17315140e9de7eb96a56f71ca0",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/weather_sunset-40.png",
+      "source_sha256": "b85cc594917f7ba87cb654f091cd71197afbd56e248c85af473a21ae8742391e",
+      "project_initial_sha256": "b85cc594917f7ba87cb654f091cd71197afbd56e248c85af473a21ae8742391e",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/wind-112.png",
+      "source_sha256": "56b7feb69ff5d0d9bc50d4620ffceb3abed7b1ff3b8d2d599aba434db3094995",
+      "project_initial_sha256": "56b7feb69ff5d0d9bc50d4620ffceb3abed7b1ff3b8d2d599aba434db3094995",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/wind-24.png",
+      "source_sha256": "a102e5cc8017fc0db29ddfa15772de2f5fbe6f79c23cb32d4de100c84a8fe67d",
+      "project_initial_sha256": "a102e5cc8017fc0db29ddfa15772de2f5fbe6f79c23cb32d4de100c84a8fe67d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/wind-40.png",
+      "source_sha256": "f44b7bcc298951b4f37c57799e134350fdb3323550f4ee0c989ddf1e2e57f85c",
+      "project_initial_sha256": "f44b7bcc298951b4f37c57799e134350fdb3323550f4ee0c989ddf1e2e57f85c",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/wind-cloud-112.png",
+      "source_sha256": "4c549295e1c4d0146ecfe2b59cb6dd63f87cad9e7e37d8cff09a89071ea61f38",
+      "project_initial_sha256": "4c549295e1c4d0146ecfe2b59cb6dd63f87cad9e7e37d8cff09a89071ea61f38",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/wind-cloud-24.png",
+      "source_sha256": "1e4d018114f7cfd13146295d64b6a35dc31ec4e61edbb8c1651429815e4de7dc",
+      "project_initial_sha256": "1e4d018114f7cfd13146295d64b6a35dc31ec4e61edbb8c1651429815e4de7dc",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/png/wind-cloud-40.png",
+      "source_sha256": "629758837741f019acaea43dcb203474cba187cb610787d4cba86ec1cfd37afb",
+      "project_initial_sha256": "629758837741f019acaea43dcb203474cba187cb610787d4cba86ec1cfd37afb",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/cloudy-day-1.svg",
+      "source_sha256": "58a964d78e57d7aaca42fc6b8a52c2042ff65f9f0020165ec09be87ee511f83c",
+      "project_initial_sha256": "58a964d78e57d7aaca42fc6b8a52c2042ff65f9f0020165ec09be87ee511f83c",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/cloudy-day-2.svg",
+      "source_sha256": "c5729638ec89dc134ca9a20e79a6411a5a3d2944cd393a47d712cb5af1ee0d87",
+      "project_initial_sha256": "c5729638ec89dc134ca9a20e79a6411a5a3d2944cd393a47d712cb5af1ee0d87",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/cloudy-day-3.svg",
+      "source_sha256": "36f2af1b28b43da09b35b5baf30c42ddfc83d8ec5163b7e08c86bb00442132e8",
+      "project_initial_sha256": "36f2af1b28b43da09b35b5baf30c42ddfc83d8ec5163b7e08c86bb00442132e8",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/cloudy-night-1.svg",
+      "source_sha256": "a37ee2706d63473a0703ef9c94d5030c6a31570b10f4394eaefcdc2f255a41f6",
+      "project_initial_sha256": "a37ee2706d63473a0703ef9c94d5030c6a31570b10f4394eaefcdc2f255a41f6",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/cloudy-night-2.svg",
+      "source_sha256": "4b078d3aa94e5a02287b1589f5ea793d7448dd6a7e80334f2136de2046a83eb5",
+      "project_initial_sha256": "4b078d3aa94e5a02287b1589f5ea793d7448dd6a7e80334f2136de2046a83eb5",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/cloudy-night-3.svg",
+      "source_sha256": "3feb2297e462e09ecad36fe38bc590ac7e5905edfb8dcd37bd22a5150cdfac38",
+      "project_initial_sha256": "3feb2297e462e09ecad36fe38bc590ac7e5905edfb8dcd37bd22a5150cdfac38",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/cloudy.svg",
+      "source_sha256": "d9781a5093f10ef34c68096a8a9a406fdbb3088a7cfea13bb00bf516a7baf3c6",
+      "project_initial_sha256": "d9781a5093f10ef34c68096a8a9a406fdbb3088a7cfea13bb00bf516a7baf3c6",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/day.svg",
+      "source_sha256": "40ea3fdc8c83509badad612964fad73b54abe5a5e72b5177f26c061bab4cbf3a",
+      "project_initial_sha256": "40ea3fdc8c83509badad612964fad73b54abe5a5e72b5177f26c061bab4cbf3a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/fog.svg",
+      "source_sha256": "b155c9e144807fac9580d8e6791e88e86f061659849e2915d5eca98cb2c45f6a",
+      "project_initial_sha256": "b155c9e144807fac9580d8e6791e88e86f061659849e2915d5eca98cb2c45f6a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/hail.svg",
+      "source_sha256": "a45f65830e9a8737b7180bcad99939b79d046da8ab09f5c5170247f82fd13f14",
+      "project_initial_sha256": "a45f65830e9a8737b7180bcad99939b79d046da8ab09f5c5170247f82fd13f14",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/night.svg",
+      "source_sha256": "045632e717234d8084f3748002b6aab57f3e8c45e5faec856497f26e7a5dd40b",
+      "project_initial_sha256": "045632e717234d8084f3748002b6aab57f3e8c45e5faec856497f26e7a5dd40b",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/rainy-1.svg",
+      "source_sha256": "6eb44902d4679c7f21a44a861dd7610ec7933aa6238cdb5aae56fca7f4c7e5d0",
+      "project_initial_sha256": "6eb44902d4679c7f21a44a861dd7610ec7933aa6238cdb5aae56fca7f4c7e5d0",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/rainy-2.svg",
+      "source_sha256": "381601f3fce2cf5c9ca360e48087f77c19564e2cd9ed37ce3e9d9db9cf6be7b9",
+      "project_initial_sha256": "381601f3fce2cf5c9ca360e48087f77c19564e2cd9ed37ce3e9d9db9cf6be7b9",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/rainy-3.svg",
+      "source_sha256": "47a60a70b59499a65753828a3d2b6399693a7a1fce89e0d3da169361ad100196",
+      "project_initial_sha256": "47a60a70b59499a65753828a3d2b6399693a7a1fce89e0d3da169361ad100196",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/rainy-4.svg",
+      "source_sha256": "21a6e65ccaabf15263a8dc23451481eeba41a1df6f5d1c4d207193fa34a41371",
+      "project_initial_sha256": "21a6e65ccaabf15263a8dc23451481eeba41a1df6f5d1c4d207193fa34a41371",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/rainy-5.svg",
+      "source_sha256": "20eff34b54e5eeb0fe72a200110e481ac0ec925482461e367d11c071f3eb5fde",
+      "project_initial_sha256": "20eff34b54e5eeb0fe72a200110e481ac0ec925482461e367d11c071f3eb5fde",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/rainy-6.svg",
+      "source_sha256": "29a767ab07448d0bceb5a4d86939d22b758cc3efe10ca30bfdbfd4cc32195240",
+      "project_initial_sha256": "29a767ab07448d0bceb5a4d86939d22b758cc3efe10ca30bfdbfd4cc32195240",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/rainy-7.svg",
+      "source_sha256": "11444faf1396836664fade37c4712929da58c52aa4daca5baa5a2c4868ae18ef",
+      "project_initial_sha256": "11444faf1396836664fade37c4712929da58c52aa4daca5baa5a2c4868ae18ef",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/sleet.svg",
+      "source_sha256": "7086e38e76b450888c35588843f096ad7908bba9faf24c40091d8f2d2d7e27f3",
+      "project_initial_sha256": "7086e38e76b450888c35588843f096ad7908bba9faf24c40091d8f2d2d7e27f3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/snowy-1.svg",
+      "source_sha256": "22ca15831314d0ee10091030e30b1f6f563ce20f8e69b836e064a81c8cb3bcb0",
+      "project_initial_sha256": "22ca15831314d0ee10091030e30b1f6f563ce20f8e69b836e064a81c8cb3bcb0",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/snowy-2.svg",
+      "source_sha256": "bf021ba66161666219f89a3c5a21199a44c52a7463d6add73c34030f07cb1f01",
+      "project_initial_sha256": "bf021ba66161666219f89a3c5a21199a44c52a7463d6add73c34030f07cb1f01",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/snowy-3.svg",
+      "source_sha256": "4815371e3187517f83c31e0f66bee1944d321aae5a00fda245277daa000a8704",
+      "project_initial_sha256": "4815371e3187517f83c31e0f66bee1944d321aae5a00fda245277daa000a8704",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/snowy-4.svg",
+      "source_sha256": "b2a9980953566b64c8d72d162404bcbb38821cb3fef1ab6d5510be60442bfd09",
+      "project_initial_sha256": "b2a9980953566b64c8d72d162404bcbb38821cb3fef1ab6d5510be60442bfd09",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/snowy-5.svg",
+      "source_sha256": "3bc3f6707d7e71f33e8d59246db8c9a37e7296d00929c4ca25243310c3143d8d",
+      "project_initial_sha256": "3bc3f6707d7e71f33e8d59246db8c9a37e7296d00929c4ca25243310c3143d8d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/snowy-6.svg",
+      "source_sha256": "4cf1f8acc969f63f079022773b413094d1d66a70bf84f6defd77183b0e0fd53d",
+      "project_initial_sha256": "4cf1f8acc969f63f079022773b413094d1d66a70bf84f6defd77183b0e0fd53d",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/storm-rain.svg",
+      "source_sha256": "798f5b5a3f3434a6d1f51689e660e88c953e632993d0da8ed96d7f363c3171b3",
+      "project_initial_sha256": "798f5b5a3f3434a6d1f51689e660e88c953e632993d0da8ed96d7f363c3171b3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/thunder.svg",
+      "source_sha256": "f2e14c5892a68bfd665875a5518e879d9957b997e34ed054a879b15dda9c43d8",
+      "project_initial_sha256": "f2e14c5892a68bfd665875a5518e879d9957b997e34ed054a879b15dda9c43d8",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/unknown.svg",
+      "source_sha256": "367ece12ec8d7165517d5d68c045e1c129f047b6df17846bfef54338e1c7ea20",
+      "project_initial_sha256": "367ece12ec8d7165517d5d68c045e1c129f047b6df17846bfef54338e1c7ea20",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/weather-sprite.svg",
+      "source_sha256": "e119be4f81877bc237413075ffbfc933d3b748be650b7aba65e2d41821b08617",
+      "project_initial_sha256": "e119be4f81877bc237413075ffbfc933d3b748be650b7aba65e2d41821b08617",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/weather.svg",
+      "source_sha256": "b0dcaa66d61260f4e9d03f046979e083432ba0016e14334c760975a3b251fb34",
+      "project_initial_sha256": "b0dcaa66d61260f4e9d03f046979e083432ba0016e14334c760975a3b251fb34",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/weather_sagittarius.svg",
+      "source_sha256": "9c3f5b9f240b43166a8c62562cc57506cb1ba1b18e52143e6a8909ab3910e0ae",
+      "project_initial_sha256": "9c3f5b9f240b43166a8c62562cc57506cb1ba1b18e52143e6a8909ab3910e0ae",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/weather_sunset.svg",
+      "source_sha256": "b8bb00d1313c22f4de4b296137e685a06af236750d93186c29fc645e6ba3efcf",
+      "project_initial_sha256": "b8bb00d1313c22f4de4b296137e685a06af236750d93186c29fc645e6ba3efcf",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/wind-cloud.svg",
+      "source_sha256": "6d975fce462e89b6b5f367be1311d3128fd693ed778ecfd0803cfa5775a349fa",
+      "project_initial_sha256": "6d975fce462e89b6b5f367be1311d3128fd693ed778ecfd0803cfa5775a349fa",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_icons/static/wind.svg",
+      "source_sha256": "98207ef5cbed7bde70f800ac0c91f12922a2d5ee742d6ba6d2bdbb9ac159bbb3",
+      "project_initial_sha256": "98207ef5cbed7bde70f800ac0c91f12922a2d5ee742d6ba6d2bdbb9ac159bbb3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/weather_view.py",
+      "source_sha256": "0e190e833363b7c8bb85fede92d19702f426961a511d92d185cbfb745cdd8748",
+      "project_initial_sha256": "0e190e833363b7c8bb85fede92d19702f426961a511d92d185cbfb745cdd8748",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "service/web.py",
+      "source_sha256": "8b615917cdbf20afe05612318b6bbf4797f0e1cf2662637e9582ca7466d1787e",
+      "project_initial_sha256": "8b615917cdbf20afe05612318b6bbf4797f0e1cf2662637e9582ca7466d1787e",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_admin.py",
+      "source_sha256": "97efcc1788ae6ae44805e4a129dd01017debf2c3d177a88162249f1a1c44b48c",
+      "project_initial_sha256": "97efcc1788ae6ae44805e4a129dd01017debf2c3d177a88162249f1a1c44b48c",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_admin_client.py",
+      "source_sha256": "93728cdbd170d200e1b73ba67235bc52aab3ec383fc15b66446a298e611e3c45",
+      "project_initial_sha256": "93728cdbd170d200e1b73ba67235bc52aab3ec383fc15b66446a298e611e3c45",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_artwork_order.py",
+      "source_sha256": "ae513aaff48231e264c2fb10bd1f68c2f81fcbc4312b00316e36fb6d5b2994f4",
+      "project_initial_sha256": "ae513aaff48231e264c2fb10bd1f68c2f81fcbc4312b00316e36fb6d5b2994f4",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_auth_ui.js",
+      "source_sha256": "afbca936db417d5ffbb7db2b2b38822d7c32ac45e22a6c4ac39900aa6599b077",
+      "project_initial_sha256": "afbca936db417d5ffbb7db2b2b38822d7c32ac45e22a6c4ac39900aa6599b077",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_desktop_access.py",
+      "source_sha256": "8ef30724936c472de21eceb1ef147bc9bcb9f5d266a7857597a0dbaa434e6d8f",
+      "project_initial_sha256": "8ef30724936c472de21eceb1ef147bc9bcb9f5d266a7857597a0dbaa434e6d8f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_desktop_input.js",
+      "source_sha256": "f65d2ea359674b9eee48537a46f4387b79ffacbd595f7e18050b0414497e06b3",
+      "project_initial_sha256": "f65d2ea359674b9eee48537a46f4387b79ffacbd595f7e18050b0414497e06b3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_display_preferences.py",
+      "source_sha256": "b992343be43212897c77dcffb1e127028da8ef94f1c867249aa6bca8f4c593ba",
+      "project_initial_sha256": "b992343be43212897c77dcffb1e127028da8ef94f1c867249aa6bca8f4c593ba",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_displays.py",
+      "source_sha256": "2d0c240be4506228c68f13fd3508057fb6c037e5a540588d7d7262bf8d9e3c02",
+      "project_initial_sha256": "2d0c240be4506228c68f13fd3508057fb6c037e5a540588d7d7262bf8d9e3c02",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_docker_panels.py",
+      "source_sha256": "6bf72bc96b15f7340387adfca72af6447dfe31dd59f2120f04ee506a2185fb11",
+      "project_initial_sha256": "6bf72bc96b15f7340387adfca72af6447dfe31dd59f2120f04ee506a2185fb11",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_edge_navigation.js",
+      "source_sha256": "b7889d7ddae10e9f74d03016e87ffe29884bd133e876bda04880f20a9d39d25f",
+      "project_initial_sha256": "b7889d7ddae10e9f74d03016e87ffe29884bd133e876bda04880f20a9d39d25f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_idle_weather.py",
+      "source_sha256": "d511dcd9337ead9ac04df76de38f4eebc68ac8f2f893f4ee2a6e3c23f19a4d57",
+      "project_initial_sha256": "d511dcd9337ead9ac04df76de38f4eebc68ac8f2f893f4ee2a6e3c23f19a4d57",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_media_worker.py",
+      "source_sha256": "23d040131d9c948d0e192c85949f173ec91406707fde505280ad89656b9d736f",
+      "project_initial_sha256": "23d040131d9c948d0e192c85949f173ec91406707fde505280ad89656b9d736f",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_menu_parity.py",
+      "source_sha256": "16cfd8fc95dca9b85f512907e4fde6a26ae0aa7b388e99abf11b06110df1d105",
+      "project_initial_sha256": "16cfd8fc95dca9b85f512907e4fde6a26ae0aa7b388e99abf11b06110df1d105",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_operations.py",
+      "source_sha256": "a218fb0043b2d415725fc2a81869110831da1664a6edf5e394dd63adbded6509",
+      "project_initial_sha256": "a218fb0043b2d415725fc2a81869110831da1664a6edf5e394dd63adbded6509",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_overlay_timer.py",
+      "source_sha256": "2a1cf507f7a288e4c6a510c8b34dc6cbd58503ff9d526d9c10aa202112fafb17",
+      "project_initial_sha256": "2a1cf507f7a288e4c6a510c8b34dc6cbd58503ff9d526d9c10aa202112fafb17",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_page_timings.js",
+      "source_sha256": "f25c30b69d361cddfa3d36aa4f1b640906d66223db4b5c65108af10293b6e745",
+      "project_initial_sha256": "f25c30b69d361cddfa3d36aa4f1b640906d66223db4b5c65108af10293b6e745",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_panel_http.py",
+      "source_sha256": "2ccf0c5d9956c30064019a146ce096365bfeeafe4f59279ccadee9be61afeeb3",
+      "project_initial_sha256": "2ccf0c5d9956c30064019a146ce096365bfeeafe4f59279ccadee9be61afeeb3",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_playback_card.py",
+      "source_sha256": "017b237537f9d5799f149cff8a71bc624d00a75b0cdde2aafe26fa4e4ea69927",
+      "project_initial_sha256": "017b237537f9d5799f149cff8a71bc624d00a75b0cdde2aafe26fa4e4ea69927",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_preview.py",
+      "source_sha256": "e48cc63751afa86e5df73af87734a8e66a8b80c0b4939b90e785490183eb255e",
+      "project_initial_sha256": "e48cc63751afa86e5df73af87734a8e66a8b80c0b4939b90e785490183eb255e",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_preview_ui.js",
+      "source_sha256": "fe3700c8025d3978c9749024e8566c8cc2fc9957f9d8a0955bc003bb9312fe82",
+      "project_initial_sha256": "fe3700c8025d3978c9749024e8566c8cc2fc9957f9d8a0955bc003bb9312fe82",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_prime_artwork.py",
+      "source_sha256": "e14e164cc4fa5f1138050aada83a494b29aaa511bb25422dc249e3870e915409",
+      "project_initial_sha256": "e14e164cc4fa5f1138050aada83a494b29aaa511bb25422dc249e3870e915409",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_prototype.py",
+      "source_sha256": "dd26f4ba32d3b0eeb7e67360bbad187f4eb1b90642699d10e9c6fce71b55ff71",
+      "project_initial_sha256": "811b6098e7361b6659fd12ee69f906c6c73fe7490912486d835fbc0e1109ad73",
+      "modified_for_bootstrap": true
+    },
+    {
+      "path": "tests/test_sd_storage.py",
+      "source_sha256": "0f35024551f4aa1efbe8f4a502df4234a5d042c5840d0b3e67fe86803c41b210",
+      "project_initial_sha256": "0f35024551f4aa1efbe8f4a502df4234a5d042c5840d0b3e67fe86803c41b210",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_service.py",
+      "source_sha256": "39f8ead70fcc457d560b58b552bc22081052cf9acdc8eab63a4746b3869bc9b6",
+      "project_initial_sha256": "39f8ead70fcc457d560b58b552bc22081052cf9acdc8eab63a4746b3869bc9b6",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_sessions.py",
+      "source_sha256": "07fe330d83861614ed8469a0e9f3eb37dca2f99e5f9783cb3bd9f3e7fb3d6fd0",
+      "project_initial_sha256": "07fe330d83861614ed8469a0e9f3eb37dca2f99e5f9783cb3bd9f3e7fb3d6fd0",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_settings_ui.js",
+      "source_sha256": "b2ad5ca93062b24d970d88c77ce602e43289e1393019a0ca45c31c639075caa1",
+      "project_initial_sha256": "b2ad5ca93062b24d970d88c77ce602e43289e1393019a0ca45c31c639075caa1",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_source_pairs.py",
+      "source_sha256": "9a37cb02edd1e64c762cfa22a77b1126f853844c7162c0417306ca11468aca13",
+      "project_initial_sha256": "9a37cb02edd1e64c762cfa22a77b1126f853844c7162c0417306ca11468aca13",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_timing.py",
+      "source_sha256": "36f6567fde1a6e463070ed600ce3eecf1c210d5ec1101c5aa4dacafabed4d5da",
+      "project_initial_sha256": "36f6567fde1a6e463070ed600ce3eecf1c210d5ec1101c5aa4dacafabed4d5da",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_timing_api.py",
+      "source_sha256": "103b3757be744119b2ef6033f38a7ab6fd9b7d2041bdbb03f125400950dc4b59",
+      "project_initial_sha256": "103b3757be744119b2ef6033f38a7ab6fd9b7d2041bdbb03f125400950dc4b59",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_timing_delivery.js",
+      "source_sha256": "5a274ffc712ed2d129ee72b81e72996223bec8e1394cfe9d8edb7154ece4731e",
+      "project_initial_sha256": "5a274ffc712ed2d129ee72b81e72996223bec8e1394cfe9d8edb7154ece4731e",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_timing_ui.js",
+      "source_sha256": "b00dc3c1e6b6b14fbf54b44f9c9da310239a950040dd4fed9096e371e511f7ae",
+      "project_initial_sha256": "b00dc3c1e6b6b14fbf54b44f9c9da310239a950040dd4fed9096e371e511f7ae",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_wall_ui.js",
+      "source_sha256": "c89d197105c66fa453b6b44ea3e30e7c6536400c881a2dd42d9fdbe400b9fe7a",
+      "project_initial_sha256": "c89d197105c66fa453b6b44ea3e30e7c6536400c881a2dd42d9fdbe400b9fe7a",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_watercan.py",
+      "source_sha256": "d889f49a83d9f90d47e9ff89312cf8ac3683a7eb533f8f7f72493f30682335b1",
+      "project_initial_sha256": "d889f49a83d9f90d47e9ff89312cf8ac3683a7eb533f8f7f72493f30682335b1",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_watercan_ui.js",
+      "source_sha256": "238af18df8cf55b08c231f319f4527be9a738d9db932575e0f438d91820837b8",
+      "project_initial_sha256": "238af18df8cf55b08c231f319f4527be9a738d9db932575e0f438d91820837b8",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_weather_plan.py",
+      "source_sha256": "36e9acb76f724b3c66c953d255a0642455dff5f3743859b95e5702fcaf6c9feb",
+      "project_initial_sha256": "36e9acb76f724b3c66c953d255a0642455dff5f3743859b95e5702fcaf6c9feb",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_weather_ui.js",
+      "source_sha256": "08c0078e31f56e3b1a589dd2502d6c9fd1b26ea22e3ff5d17c3c3194a00aa9bf",
+      "project_initial_sha256": "08c0078e31f56e3b1a589dd2502d6c9fd1b26ea22e3ff5d17c3c3194a00aa9bf",
+      "modified_for_bootstrap": false
+    },
+    {
+      "path": "tests/test_weather_wall_ui.js",
+      "source_sha256": "7bbb242a8546da7d1861106ccc6eaf058566d4fe621d4c1b0d86ddb5d280ee83",
+      "project_initial_sha256": "7bbb242a8546da7d1861106ccc6eaf058566d4fe621d4c1b0d86ddb5d280ee83",
+      "modified_for_bootstrap": false
+    }
+  ]
+}

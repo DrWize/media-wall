@@ -1,0 +1,11 @@
+{
+  "domain": "media_wall",
+  "name": "Media Wall",
+  "version": "0.1.0",
+  "config_flow": true,
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "dependencies": ["http", "websocket_api"],
+  "requirements": [],
+  "codeowners": []
+}

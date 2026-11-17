@@ -13,3 +13,32 @@ const rainPayload={data:{daily:[{datetime:'2026-10-24T22:30:00Z',condition:'rain
 model=ui.model(rainPayload,new Date('2026-10-25T00:30:00Z'));assert.equal(ui.value(model.today.precipitation,' mm',1),'0.0 mm');assert.equal(ui.value(model.tomorrow.precipitation,' mm',1),'7.3 mm');assert.equal(model.w.rain_today,'Rain today');assert.equal(model.w.rain_tomorrow,'Rain tomorrow');
 model=ui.model(rainPayload,new Date('2026-10-25T23:01:00Z'));assert.equal(model.today.precipitation,7.3);assert.equal(model.tomorrow.precipitation,2.1);
 rainPayload.data.daily.shift();model=ui.model(rainPayload,new Date('2026-10-25T00:30:00Z'));assert.equal(ui.value(model.today.precipitation,' mm',1),'—');assert.equal(model.tomorrow.precipitation,7.3);rainPayload.data.daily[0].precipitation=null;model=ui.model(rainPayload,new Date('2026-10-25T00:30:00Z'));assert.equal(ui.value(model.tomorrow.precipitation,' mm',1),'—');
+
+// Editing the location must redraw even when cached readings and clock are identical.
+(async()=>{
+ class Node{constructor(){this.children=[];this.dataset={};this.textContent='';this.classList={add(){}};this.attrs={};}append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}setAttribute(k,v){this.attrs[k]=v;}getAttribute(k){return this.attrs[k];}}
+ class FixedDate extends Date{constructor(...args){super(...(args.length?args:['2026-10-07T22:05:00Z']));}static now(){return new Date('2026-10-07T22:05:00Z').getTime();}}
+ let renderPayload=JSON.parse(JSON.stringify(payload)),failed=false;
+ ctx.Date=FixedDate;ctx.document={createElement:()=>new Node(),createElementNS:()=>new Node()};
+ ctx.fetch=async()=>({ok:!failed,json:async()=>JSON.parse(JSON.stringify(renderPayload))});
+ const root=new Node(),view=ui.create(root);await view.update('/weather',true);
+ const clock=root.children[0].children[1].children[0].textContent;
+ renderPayload.location='Stockholm Solna neighbourhood';await view.update('/weather',true);
+ assert.equal(root.children[0].children[0].children[0].textContent,renderPayload.location);
+ assert.equal(root.children[0].children[1].children[0].textContent,clock);
+ const text=node=>node.textContent+node.children.map(text).join(' ');
+ assert.ok(!text(root).includes('amCharts')&&!text(root).includes('Met.no'));
+ failed=true;await view.update('/weather',true);
+ assert.match(text(root.children.at(-1)),/Updated.*Showing older weather data/);
+ assert.equal(root.children[0].children[1].children[0].textContent,clock);
+ assert.equal(root.children[0].children[0].children[1].className,'weather-date');
+ assert.equal(root.children[0].children[2].className,'weather-current');
+ assert.ok(!text(root.children[0].children[2]).includes('Humidity'));
+ assert.equal(root.children[3].children.length,5);
+ assert.match(text(root.children[3].children[1]),/Humidity/);
+ console.log('Weather rendering passed: location/date, centered clock, current summary, five detail cards and outage retention.');
+})().catch(error=>{console.error(error);process.exitCode=1;});
+const remote=JSON.parse(JSON.stringify(payload));remote.settings={language:'en',clock_format:'24h',clock_timezone:'Europe/Stockholm',forecast_timezone:'Pacific/Honolulu'};
+const independent=ui.model(remote,new Date('2026-10-07T12:00:00Z'));
+assert.equal(independent.clock,'14:00');assert.equal(independent.hourly[0].label,'03:00');
+remote.settings.clock_timezone='Pacific/Honolulu';assert.equal(ui.model(remote,new Date('2026-10-07T12:00:00Z')).clock,'02:00');

@@ -1,4 +1,5 @@
 """Native full-screen weather and independent idle rotation."""
+from service.settings import display_feature_enabled
 import json
 import time
 from datetime import datetime
@@ -7,6 +8,7 @@ from service.native_menu import menu_objects
 from service.weather import STOCKHOLM
 from service.weather_view import present, fmt
 from service.weather_assets import WeatherAssets
+from service.display_menu import timings
 
 
 def label(object_id, x, y, width, height, font, text=''):
@@ -17,17 +19,20 @@ def geometry(width,height):
     portrait=height>width
     return dict(portrait=portrait,left=18, current_w=width-36 if portrait else int(width*.39)-30,
                 fx=18 if portrait else int(width*.39)+10, fw=width-36 if portrait else int(width*.61)-28,
-                hourly_y=235 if portrait else 94,daily_y=365 if portrait else 230,
-                daily_h=48 if portrait else 38, details_y=624 if portrait else 246)
+                hourly_y=285 if portrait else 134,daily_y=420 if portrait else 266,
+                daily_h=36 if portrait else 33, details_y=624 if portrait else 246)
 
 def make_pages(width,height,watercan=True):
     g=geometry(width,height); cw=g['current_w']; fx=g['fx']; fw=g['fw']
     pages=[{'page':4,'id':0,'bg_color':'#435366'},
            {'page':4,'id':3,'obj':'obj','x':0,'y':0,'w':width,'h':height,'bg_opa':0,'border_width':0,'click':1},
-           label(1,18,12,width-210,36,24,'Solna'),label(10,width-155,12,137,30,20),
-           label(11,width-155,40,137,24,14),label(2,18,height-53,width-36,20,12),
-           label(12,18,76,cw-110,65,48),label(15,18,144,cw,30,20),label(16,18,178,cw,24,16),
-           {'page':4,'id':40,'obj':'img','x':18+cw-112,'y':65,'w':112,'h':112,'click':0,'hidden':True},
+           label(10,18,4,width-36,78 if g['portrait'] else 64,64 if g['portrait'] else 56),
+           label(1,18,84 if g['portrait'] else 68,width-36,24,20,'Solna'),
+           label(11,18,110 if g['portrait'] else 88,width-36,22 if g['portrait'] else 20,14 if g['portrait'] else 12),
+           label(2,18,height-53,width-36,20,12),
+           label(12,18,138 if g['portrait'] else 102,cw-110,88,72),
+           label(15,18,223 if g['portrait'] else 183,cw,26,20),label(16,18,250 if g['portrait'] else 214,cw,24,14),
+           {'page':4,'id':40,'obj':'img','x':18+cw-112,'y':140 if g['portrait'] else 106,'w':112,'h':112,'click':0,'hidden':True},
            label(17,fx,g['hourly_y']-25,fw,25,16),label(18,fx,g['daily_y']-25,fw,25,16)]
     for i in range(6):
         x=fx+i*fw//6; w=fw//6-3
@@ -55,13 +60,18 @@ def make_pages(width,height,watercan=True):
         pages += [{'page':4,'id':160+i,'obj':'obj','x':x,'y':y,'w':w,'h':50,'bg_color':'#243b51','bg_opa':150,'border_width':0,'radius':6,'click':0},
                   label(170+i,x+7,y+3,w-14,20,12),label(180+i,x+7,y+23,w-14,24,16)]
     pages += [label(30,18,height-30,width-36,25,12)] + menu_objects(4,width,height,watercan=watercan,weather=True)
+    for item in pages:
+        if item.get('id') in (1, 10, 11):
+            item['align'] = 'center'
+        if item.get('id') in (10, 12):
+            item['text_font'] = 'wall-digits_' + str(item['text_font'])
     return style_pages(pages)
 
 def weather_text(snapshot, now=None, settings=None, location=''):
     v=present(snapshot,settings,location,now); w=v['words']; today=v['today']
     text={1:v['location'],10:v['clock'],11:v['date'],2:v['status'],12:fmt(snapshot.get('temperature'),'°'),15:v['condition'],
           16:f"{fmt(today.get('temperature'),'°')} / {fmt(today.get('templow'),'°')}"+(f"   {w['feels']} {fmt(snapshot.get('apparent_temperature'),'°')}" if snapshot.get('apparent_temperature') is not None else ''),
-          17:w['hourly'],18:w['daily'],30:f"{w['updated']} {v['updated']} · Met.no / HA · amCharts CC BY 4.0"}
+          17:w['hourly'],18:w['daily'],30:f"{w['updated']} {v['updated']}"}
     for i in range(6):
         row=v['hourly'][i] if i<len(v['hourly']) else {}
         text.update({50+i:row.get('label','—'),80+i:fmt(row.get('temperature'),'°'),90+i:fmt(row.get('precipitation_probability'),'%')})
@@ -75,20 +85,22 @@ def weather_text(snapshot, now=None, settings=None, location=''):
 
 
 class IdlePages:
-    INTERVAL = 30
-
     def __init__(self, owner, state, clock=time.monotonic):
         self.owner, self.state, self.clock = owner, state, clock
         self.views, self.values, self.assets = {}, {}, {}
 
     def view(self, display):
-        return self.views.setdefault(display['name'], {'weather': False, 'automatic': False, 'deadline': 0})
+        return self.views.setdefault(display['name'], {'weather': False, 'automatic': False, 'deadline': 0, 'media_available': False})
 
     def active(self, display):
         return self.view(display)['weather']
 
     def page(self, display):
         return 4 if self.active(display) else 3 if self.owner.watercan_panel.active(display) else 1
+
+    def duration(self, display):
+        key = 'weather_display_seconds' if self.active(display) else 'watercan_display_seconds'
+        return timings(self.owner.config)[key]
 
     def select(self, display, page, profile):
         view = self.view(display)
@@ -98,7 +110,10 @@ class IdlePages:
             self.owner.live_state.operations.finish(operation, 'panel:'+display.get('id', display['name']), 'cancelled')
         plant.view(display)['active'] = page == 3
         view['weather'] = page == 4
-        view['deadline'] = self.clock()+self.INTERVAL
+        # A manual visit must distinguish existing from newly resumed playback.
+        if page != 1:
+            view['media_available'] = self.owner.display_source(display) is not None
+        view['deadline'] = self.clock()+self.duration(display)
         if page == 3:
             plant.begin(display)
         if page == 4:
@@ -106,22 +121,41 @@ class IdlePages:
         self.owner.command(display, 'page', page)
         if page == 3:
             plant.render(display, profile)
-        view['deadline'] = self.clock()+self.INTERVAL
+        view['deadline'] = self.clock()+self.duration(display)
+        if not self.owner.overlay.get(display['name']) and self.owner.config.get('display_menu', {}).get('gear_visibility') == 'always':
+            self.owner.show_overlay(display, False, reset_timer=False)
+
+    def navigate(self, display, direction, profile):
+        pages = ([1] if self.owner.display_source(display) is not None else [])
+        if display_feature_enabled(display, 'plants'): pages.append(3)
+        if display_feature_enabled(display, 'weather'): pages.append(4)
+        if not pages: return
+        current = self.page(display)
+        index = pages.index(current) if current in pages else (-1 if direction > 0 else 0)
+        destination = pages[(index+direction) % len(pages)]
+        self.select(display, destination, profile)
+        if destination == 1:
+            self.owner.render(display, self.owner.display_source(display), profile)
+        self.owner.show_overlay(display, False)
 
     def tick(self, display, source, profile):
-        plants_enabled = 'watercan' in display.get('modules', [])
-        weather_enabled = bool(display.get('idle_weather_entity'))
+        plants_enabled = display_feature_enabled(display, 'plants')
+        weather_enabled = display_feature_enabled(display, 'weather')
         if not (plants_enabled or weather_enabled):
             return
         view = self.view(display)
         if source is not None:
-            if view['automatic']:
+            newly_available = not view['media_available']
+            view['media_available'] = True
+            controls = self.owner.overlay.get(display['name']) and self.owner.overlay_mode.get(display['name']) == 'controls'
+            if view['automatic'] or newly_available or (self.page(display) != 1 and self.clock() >= view['deadline'] and not controls):
                 view['automatic'] = False
                 self.select(display, 1, profile)
                 self.owner.show_overlay(display, False)
             return
         if self.owner.stale:
             return  # A failed HA poll is not evidence that playback ended.
+        view['media_available'] = False
         if not view['automatic']:
             view['automatic'] = True
             self.select(display, 3 if plants_enabled else 4, profile)
@@ -130,15 +164,24 @@ class IdlePages:
             self.select(display, 3 if self.active(display) else 4, profile)
 
     def event(self, display, topic):
-        weather_enabled = bool(display.get('idle_weather_entity'))
-        plants_enabled = 'watercan' in display.get('modules', [])
+        weather_enabled = display_feature_enabled(display, 'weather')
+        plants_enabled = display_feature_enabled(display, 'plants')
         if not (weather_enabled or plants_enabled):
             return False
         event = topic.rsplit('/', 1)[-1]
         profile = self.owner.current_profiles.get(display['name'])
         if not profile:
             return False
-        if event=='p1b65' and weather_enabled:
+        if event in tuple(f'p{page}b{key}' for page in (1,3,4) for key in (200,201)):
+            if self.owner.overlay.get(display['name']) and self.owner.overlay_mode.get(display['name']) == 'controls':
+                self.owner.show_overlay(display, True, page=self.page(display), mode='info')
+            else:
+                self.navigate(display, -1 if event.endswith('b200') else 1, profile)
+            return True
+        if event == 'p1b18' and plants_enabled:
+            self.select(display,3,profile)
+            self.owner.show_overlay(display,True,page=3)
+        elif event=='p1b65' and weather_enabled:
             self.select(display,4,profile)
             self.owner.show_overlay(display,True,page=4)
         elif event in ('p3b63', 'p4b63') and plants_enabled and weather_enabled:
@@ -146,7 +189,7 @@ class IdlePages:
             self.owner.show_overlay(display, True, page=self.page(display))
         elif event == 'p3b60' or (event == 'p4b60' and weather_enabled):
             source = self.owner.display_source(display)
-            self.select(display, 1 if source else 3 if 'watercan' in display.get('modules', []) else 4, profile)
+            self.select(display, 1 if source else 3 if display_feature_enabled(display, 'plants') else 4, profile)
             if source:
                 self.owner.render(display, source, profile)
             self.owner.show_overlay(display, True, page=self.page(display))
@@ -156,14 +199,16 @@ class IdlePages:
             self.owner.show_overlay(display, True, page=4)
         else:
             return False
-        self.view(display)['deadline'] = self.clock()+self.INTERVAL
+        self.view(display)['deadline'] = self.clock()+self.duration(display)
         return True
 
     def render(self, display, profile):
         if not self.active(display):
             return
         snapshot=self.state.snapshot(display['idle_weather_entity'])
-        settings=self.owner.config.get('weather',{})
+        settings={**self.owner.config.get('weather',{}), 'clock_timezone': display.get('clock_timezone', 'Europe/Stockholm')}
+        if display.get('weather_timezone'):
+            settings['forecast_timezone'] = display['weather_timezone']
         v=present(snapshot,settings,display.get('weather_location_name',''))
         text=weather_text(snapshot,settings=settings,location=display.get('weather_location_name',''))
         desired={(key,'text'):value for key,value in text.items()}

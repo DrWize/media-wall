@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import copy
 import io
 import json
@@ -85,7 +86,7 @@ class DiscoveryTests(unittest.TestCase):
     def test_failed_or_invalid_polls_retain_snapshot_and_freshness(self):
         with tempfile.TemporaryDirectory() as root:
             now = [100]
-            state = WatercanState(clock=lambda: now[0]); settings = Mock()
+            state = WatercanState(clock=lambda: now[0], stale_seconds=30); settings = Mock()
             settings.snapshot.return_value = {'connections': {'home_assistant': {'url': 'http://ha.test', 'token': 'private'}}}
             session = Mock(); session.get.return_value = Response([plant(1)])
             worker = PlantWorker(settings, state, root, session, clock=lambda: now[0])
@@ -162,7 +163,7 @@ class PanelTests(unittest.TestCase):
     def test_native_layouts_fit_both_orientations_and_contain_only_ten_photos(self):
         for width,height in ((480,800),(800,480)):
             objects=make_pages(width,height)
-            self.assertEqual(sum(p.get('obj')=='img' for p in objects),10)
+            self.assertEqual(sum(p.get('obj')=='img' and p['id'] != 8 for p in objects),10)
             self.assertEqual(len({p['id'] for p in objects}),len(objects))
             for obj in objects[1:]:
                 self.assertLessEqual(obj['x']+obj['w'],width)
@@ -191,8 +192,22 @@ class PanelTests(unittest.TestCase):
         panel=WatercanPanel(owner,state)
         a={'name':'A','url':'http://panel','modules':['media','watercan']};b={**a,'name':'B'}
         panel.event(a,'hasp/a/state/p1b18');panel.event(b,'hasp/b/state/p1b18')
+        batches = [json.loads(call.args[2]) for call in owner.command.call_args_list if call.args[1] == 'json']
+        self.assertTrue(batches)
+        self.assertTrue(all(len(batch) <= 4 for batch in batches))
+        first_rows = {item['id']: item for batch in batches for item in batch if item.get('page') == 3}
+        self.assertEqual(first_rows[11]['text'], '1')
+        self.assertEqual(first_rows[48]['text'], 'Pilea peperomioides')
+        self.assertEqual(first_rows[49]['text'], 'OK')
         panel.event(a,'hasp/a/state/p3b62');self.assertEqual(panel.view(a)['page'],1);self.assertEqual(panel.view(b)['page'],0)
         owner.command.reset_mock();panel.render(a,owner.current_profiles['A']);owner.command.assert_not_called()
+        # The panel can lose its rows without the HA snapshot changing. Opening
+        # Plants again must restore all values instead of trusting the cache.
+        panel.begin(a);panel.render(a,owner.current_profiles['A'])
+        restored = [item for call in owner.command.call_args_list if call.args[1] == 'json'
+                    for item in json.loads(call.args[2])]
+        self.assertEqual(len(restored), 43)
+        self.assertEqual(next(item for item in restored if item['id'] == 12)['text'], 'Pilea peperomioides')
         state.publish(rows[:1],{});panel.render(a,owner.current_profiles['A']);self.assertEqual(panel.view(a)['page'],0)
         panel.event(a,'hasp/a/state/p3b60');self.assertFalse(panel.active(a));self.assertTrue(panel.active(b))
         owner.render.assert_called_once_with(a, owner.display_source.return_value, owner.current_profiles['A'])
@@ -202,7 +217,7 @@ class PanelTests(unittest.TestCase):
 class AccessTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
-        self.settings=SettingsStore(self.temp.name);self.settings.create_admin(self.settings.setup_code_for_startup(),'admin','long-password-test')
+        self.settings=legacy_store(self.temp.name);self.settings.create_admin('admin','long-password-test')
         self.settings.update_from_public({'displays':[{'id':'webtest','type':'web','name':'Web','source_ids':None,'modules':['media','watercan']}]})
         self.live=LiveState();row=normalize(plant(1),1);row['thumbnail_version']='photo'
         self.live.watercan.publish([row],{'photo':placeholder()})

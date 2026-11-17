@@ -8,6 +8,16 @@ from service.app import DisplayService, make_pages
 
 
 class OverlayTimerTests(unittest.TestCase):
+    def test_edge_only_accepts_short_click_once(self):
+        worker, display = self.worker()
+        for event in ('down', 'long', 'hold', 'lost', 'release'):
+            message = Mock(topic='hasp/test/state/p1b201', payload=json.dumps({'event': event}).encode())
+            worker.on_message(None, None, message)
+        self.assertTrue(worker.events.empty())
+        worker.on_message(None, None, Mock(topic='hasp/test/state/p1b201', payload=b'{"event":"up"}'))
+        self.assertEqual(worker.events.get_nowait()[0], 'hasp/test/state/p1b201')
+        self.assertTrue(worker.events.empty())
+
     def worker(self):
         worker = DisplayService.__new__(DisplayService)
         worker.config = {'overlay_seconds': 10, 'displays': [{'name': 'panel', 'node': 'test'}]}
@@ -48,7 +58,7 @@ class OverlayTimerTests(unittest.TestCase):
         self.assertFalse(worker.overlay['panel'])
         self.assertTrue(all(self.hidden(worker)[i] for i in (10, 11, 12, 13, 14, 15, 16, 17)))
         self.assertIn('page 1', self.pages(worker))
-        self.assertEqual(worker.command.call_count, 3)
+        self.assertTrue(all(len(json.loads(call.args[2])) <= 4 for call in worker.command.call_args_list))
         worker.command.reset_mock()
         worker.show_overlay(display, True, reset_timer=False)
         worker.command.assert_not_called()
@@ -173,8 +183,11 @@ class OverlayTimerTests(unittest.TestCase):
         for width, height in ((480, 800), (800, 480)):
             for page in (1, 3):
                 menu = menu_objects(page, width, height, watercan=True)
-                self.assertTrue(all(v['hidden'] for v in menu))
-                buttons = [v for v in menu if v['obj'] == 'btn']
+                self.assertTrue(all(v['hidden'] for v in menu if v['id'] < 200))
+                edges = [v for v in menu if v['id'] in (200, 201)]
+                self.assertEqual(len(edges), 2)
+                self.assertTrue(all(not v['hidden'] and v['bg_opa'] == 0 for v in edges))
+                buttons = [v for v in menu if v['obj'] == 'btn' and v['id'] not in (6, 7)]
                 self.assertEqual(len(buttons), 5)
                 self.assertEqual({v['x'] for v in buttons}, {12})
                 self.assertTrue(all(v['x']+v['w'] < width/2 for v in buttons))

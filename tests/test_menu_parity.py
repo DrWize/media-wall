@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import io
 import json
 import tempfile
@@ -17,10 +18,11 @@ class MenuParityTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.settings = SettingsStore(temp.name)
-        self.settings.create_admin(self.settings.setup_code_for_startup(), 'admin', 'menu-test-password')
+        self.settings = legacy_store(temp.name)
+        self.settings.create_admin('admin', 'menu-test-password')
         config = self.settings.snapshot()
-        config['service'].update(overlay_seconds=7, source_rotation_seconds=23)
+        config['service'].update(overlay_seconds=7, source_rotation_seconds=23,
+                                 watercan_display_seconds=12, weather_display_seconds=47)
         config['displays'] = [{'id': 'weatherweb', 'type': 'web', 'name': 'Test wall',
                                'source_ids': [config['media']['sources'][0]['id']], 'modules': ['media', 'watercan'],
                                'idle_weather_entity': 'weather.home', 'weather_location_name': 'Solna'}]
@@ -47,6 +49,7 @@ class MenuParityTests(unittest.TestCase):
         self.assertEqual(selected['modules'], ['media', 'watercan'])
         self.assertTrue(selected['weather_enabled'])
         self.assertEqual((selected['menu_timeout_seconds'], selected['source_rotation_seconds']), (7, 23))
+        self.assertEqual((selected['watercan_display_seconds'], selected['weather_display_seconds']), (12, 47))
         self.assertEqual(self.settings.snapshot(), self.before)
         simulation = self.admin.request('GET', '/api/preview?kind=simulation&display_id=removed')
         self.assertFalse(simulation['weather_enabled'])
@@ -56,6 +59,9 @@ class MenuParityTests(unittest.TestCase):
         self.assertIn('404', str(caught.exception))
 
     def test_weather_authorization_and_same_wall_shape(self):
+        with urlopen(Request(self.base + '/api/wall/weatherweb/state', headers={'Cookie': self.cookie})) as response:
+            state = json.load(response)
+        self.assertEqual((state['watercan_display_seconds'], state['weather_display_seconds']), (12, 47))
         weather = self.admin.request('GET', '/api/weather?display_id=weatherweb')
         request = Request(self.base + '/api/wall/weatherweb/weather', headers={'Cookie': self.cookie})
         with urlopen(request) as response:
@@ -93,6 +99,9 @@ class MenuParityTests(unittest.TestCase):
                 current = next(o for o in tabs if not o['enabled'])
                 self.assertEqual(current['text_color4'], '#94d4be')
                 self.assertEqual(current['border_width4'], 1)
+                close = next(o for o in objects if o['id'] == 6)
+                self.assertEqual(close['bg_color'], '#212421')
+                self.assertEqual(close['bg_grad_dir'], 0)
                 for button in objects[1:]:
                     self.assertLessEqual(button['y'] + button['h'], height)
                     self.assertLessEqual(button['x'] + button['w'], width)

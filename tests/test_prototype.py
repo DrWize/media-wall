@@ -1,11 +1,14 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import unittest
 from PIL import Image
 
 ROOT=Path(__file__).resolve().parents[1]
+HA_ROOT=Path(os.environ.get('MEDIA_WALL_TEST_HA_ROOT') or ROOT/'.local/ha-reference-not-configured')
+HAS_HA_REFERENCE=all((HA_ROOT/name).is_file() for name in ('www/media-wall-card.js', '.storage/lovelace.media_wall'))
 spec=importlib.util.spec_from_file_location('bridge',ROOT/'scripts/bridge.py')
 bridge=importlib.util.module_from_spec(spec); spec.loader.exec_module(bridge)
 
@@ -91,8 +94,9 @@ class PortraitTests(unittest.TestCase):
         self.assertFalse(kw['retain'])
         self.assertEqual(json.loads(args[1])['text'],'Åäö')
 
+    @unittest.skipUnless(HAS_HA_REFERENCE, 'Optional HA card reference; set MEDIA_WALL_TEST_HA_ROOT')
     def test_empty_live_model(self):
-        result=subprocess.run(['node',str(ROOT/'scripts/media-model.mjs'),'Z:/'],input='[]\n',capture_output=True,text=True,encoding='utf-8',timeout=10)
+        result=subprocess.run(['node',str(ROOT/'scripts/media-model.mjs'),str(HA_ROOT)],input='[]\n',capture_output=True,text=True,encoding='utf-8',timeout=10)
         self.assertEqual(result.returncode,0,'Model failed to load')
         self.assertEqual(json.loads(result.stdout),[])
 
@@ -106,8 +110,9 @@ class PortraitTests(unittest.TestCase):
         obj.streams=[{'id':'b'}]
         obj.next_source(); self.assertEqual(obj.selected,'b')
 
+    @unittest.skipUnless(HAS_HA_REFERENCE, 'Optional HA card reference; set MEDIA_WALL_TEST_HA_ROOT')
     def test_model_active_idle_and_paused(self):
-        dashboard=json.loads(Path('Z:/.storage/lovelace.media_wall').read_text(encoding='utf-8'))
+        dashboard=json.loads((HA_ROOT/'.storage/lovelace.media_wall').read_text(encoding='utf-8'))
         def find(value):
             if isinstance(value,dict):
                 if value.get('type')=='custom:media-wall-card': return value
@@ -122,7 +127,7 @@ class PortraitTests(unittest.TestCase):
         states=[{'entity_id':s['entity'],'state':'playing','attributes':{'media_title':'Sample','media_content_type':'music'}} for s in sources]
         idle=[{**s,'state':'idle'} for s in states]
         paused=[{**s,'state':'paused','last_changed':'2000-01-01T00:00:00Z'} for s in states]
-        result=subprocess.run(['node',str(ROOT/'scripts/media-model.mjs'),'Z:/'],input='\n'.join(json.dumps(x) for x in [states,idle,paused])+'\n',capture_output=True,text=True,encoding='utf-8',timeout=10)
+        result=subprocess.run(['node',str(ROOT/'scripts/media-model.mjs'),str(HA_ROOT)],input='\n'.join(json.dumps(x) for x in [states,idle,paused])+'\n',capture_output=True,text=True,encoding='utf-8',timeout=10)
         self.assertEqual(result.returncode,0,'Model failed')
         active,empty,expired=map(json.loads,result.stdout.splitlines())
         self.assertEqual(len(active),len(sources))

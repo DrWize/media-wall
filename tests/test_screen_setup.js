@@ -1,0 +1,56 @@
+'use strict';
+const assert=require('node:assert/strict');
+const setup=require('../service/screen-setup.js');
+const model={homes:[{id:'home',name:'Home',timezone:'Europe/Stockholm'}],rooms:[{id:'living',name:'Living room',home_id:'home'},{id:'kitchen',name:'Kitchen',home_id:'home'}],players:[
+  {entity:'media_player.tv',source_id:'tv',label:'TV',kind:'media',enabled:true,home_id:'home',room_id:'living'},
+  {entity:'media_player.arc',source_id:'arc',label:'Speaker',kind:'sonos',enabled:true,home_id:'home',room_id:'living'},
+  {entity:'media_player.duplicate',source_id:'other',label:'TV',kind:'media',enabled:true,home_id:'home',room_id:'kitchen'}],display_draft:{}};
+let draft=setup.draftFor(model);
+assert.equal(draft.setup_step,1);assert.deepEqual(draft.source_ids,[]);assert.equal(draft.follow_room,false);
+assert.throws(()=>setup.validateStep(draft),/Name/);
+draft.name='Screen';draft.setup_step=2;assert.throws(()=>setup.validateStep(draft),/room/);
+draft.room_id='living';setup.validateStep(draft);draft.setup_step=3;
+assert.throws(()=>setup.validateStep(draft),/at least one/);
+setup.addPlayer(draft,model.players[1]);setup.validateStep(draft);
+setup.addPlayer(draft,model.players[0]);setup.addPlayer(draft,model.players[2]);setup.addPlayer(draft,model.players[0]);
+assert.deepEqual(draft.media_selections,{video:['tv','other'],music:['arc']});
+assert.equal(draft.source_ids.length,3,'Adding the same player twice must not duplicate playback');
+setup.addPlayer(draft,{...model.players[0],enabled:false,source_id:'excluded'});
+assert.equal(draft.source_ids.length,3,'Excluded players must not be added');
+assert.equal(model.players[0].kind,'media','Selection must not mutate engine playback type');
+const output={players:[{entity:'media_player.tv',state:'paused',title:'Film',app:'Plex'},{entity:'media_player.duplicate',state:'playing',title:'Other film',app:'Plex'},{entity:'media_player.arc',state:'unavailable'}]};
+const players=setup.filteredPlayers(model,output);
+const groups=setup.groups(players);
+assert.deepEqual(Object.keys(groups),['stream','active','inactive']);
+assert.deepEqual(groups.stream.map(p=>p.source_id),['tv','other'],'Paused and playing streams from all rooms stay first');
+assert.deepEqual(groups.active,[]);
+assert.deepEqual(groups.inactive.map(p=>p.source_id),['arc']);
+const states=['off','idle','playing','unknown','buffering','standby','unavailable','paused','on','idle'];
+const varied=states.map((state,i)=>({source_id:String(i),state,title:'Retained title',has_artwork:true}));
+const ordered=setup.groups(varied);
+assert.deepEqual(ordered.stream.map(p=>p.state),['playing','buffering','paused']);
+assert.deepEqual(ordered.active.map(p=>p.state),['idle','standby','on','idle']);
+assert.deepEqual(ordered.inactive.map(p=>p.state),['off','unknown','unavailable']);
+assert.equal(Object.values(ordered).flat().length,varied.length,'Every player appears in exactly one group');
+assert.deepEqual(setup.groups([]),{stream:[],active:[],inactive:[]});
+assert.equal(setup.groups([{source_id:'unchecked'}]).stream.length,0);
+const tvSound=setup.groups([{source_id:'tv',state:'playing',tv_audio:false},
+  {source_id:'arc',state:'playing',tv_audio:true},{source_id:'arc-bridge',state:'paused',tv_audio:true}]);
+assert.deepEqual(tvSound.stream.map(p=>p.source_id),['tv'],'TV sound must not count as independent media');
+assert.deepEqual(tvSound.active.map(p=>p.source_id),['arc','arc-bridge'],'TV sound stays available for manual selection');
+const refreshed=setup.groups(varied.map(p=>p.source_id==='1'?{...p,state:'playing'}:p));
+assert.equal(refreshed.stream.length,4,'Refreshed playback moves an idle source into the stream group');
+assert.equal(setup.filteredPlayers(model,output,'Plex').length,2);
+assert.equal(setup.filteredPlayers(model,output,'media_player.duplicate')[0].source_id,'other');
+assert.equal(setup.filteredPlayers(model,output,'Kitchen').length,1);
+assert.deepEqual(setup.groups(setup.filteredPlayers(model,output,'Kitchen')).stream.map(p=>p.source_id),['other']);
+const reopened=setup.draftFor({...model,display_draft:{...draft,setup_step:4}});
+assert.equal(reopened.setup_step,4);assert.deepEqual(reopened.media_selections,draft.media_selections);
+const legacy=setup.draftFor({...model,display_draft:{source_ids:['arc','tv'],follow_room:true}});
+assert.deepEqual(legacy.media_selections,{video:['tv'],music:['arc']});assert.equal(legacy.follow_room,true);
+const crossCategory=setup.draftFor({...model,display_draft:{media_selections:{video:['tv'],music:['tv','arc']},follow_room:true}});
+assert.deepEqual(crossCategory.source_ids,['tv','arc'],'Legacy categories present one player once');
+setup.removePlayer(crossCategory,'tv');
+assert.deepEqual(crossCategory.media_selections,{video:[],music:['arc']});
+assert.deepEqual(crossCategory.source_ids,['arc']);assert.equal(crossCategory.follow_room,false);
+console.log('Screen setup passed: validation, inferred categories, deduplication, cross-room scan, search, legacy removal and draft preservation.');

@@ -1,0 +1,194 @@
+MEDIA WALL - ROOM-FIRST DISPLAY FLOW
+Proposal, 2026-10-11. Text mockup only; not implemented.
+
+Historical proposal: superseded for screen creation by the approved
+2026-10-12 Name -> Room -> Media -> Preview and create flow in
+add-screen-mockup.txt. Retained as design history, not the current plan.
+
+Create a room -> Add its players -> Preview room media -> Add a screen
+
+Example: Living room with Sonos Arc, Apple TV and HTPC / Plex.
+Based on the user's saved setup; playback below is illustrative, not live.
+No credentials, server addresses or private display links are included.
+
+PERMANENT NAVIGATION
+[Base setup] [Connections] [Homes & rooms] [Displays]
+
+Connections discovers available players once. Choose which players belong
+in a room when populating that room. Home Assistant remains the connection;
+Plex and TMDB are optional artwork/metadata providers, not extra room players.
+The HTPC / Plex playback device is a room player.
+
+1. DISPLAYS - START WITH A ROOM
+--------------------------------------------------------------------
+Displays
+Choose the room whose media you want to show.
+
+Home: [My home v]
+
+You have no rooms yet.
+[Create room]
+--------------------------------------------------------------------
+
+Create room opens the shared Homes & rooms editor, with a return to
+Displays. Existing rooms appear here immediately; do not create them again.
+
+2. CREATE THE ROOM
+--------------------------------------------------------------------
+Create room
+
+Home:      [My home v]
+Room name: [Living room                         ]
+
+[Cancel] [Save and exit] [Next: Add players]
+--------------------------------------------------------------------
+
+3. POPULATE THE ROOM
+--------------------------------------------------------------------
+Add players to Living room
+Choose the players you want to see on this room's screens.
+
+Search players: [                               ]
+Suggested for this room
+[x] Sonos Arc                    Speaker / music
+[x] Apple TV                     TV / video
+[x] HTPC / Plex                  Computer / video
+
+[Show other discovered players]
+[Discover again]
+
+Selected: 3 players
+[Back] [Save and exit] [Next: Review room]
+--------------------------------------------------------------------
+
+Suggestions come from HA areas when available. The user confirms membership.
+Show availability next to each player; unavailable players can remain selected.
+Do not list the same physical player twice through duplicate integrations.
+If a player belongs to another room, offer an explicit move and show the
+affected room. Do not silently move it or rewrite Home Assistant areas.
+
+4. REVIEW ROOM MEDIA AND TV SOUND
+--------------------------------------------------------------------
+Living room
+
+Music
+  Sonos Arc
+
+Video
+  Apple TV
+  HTPC / Plex
+
+TV sound
+Does Apple TV use Sonos Arc for TV sound?
+( ) Yes, they share the same TV sound
+( ) No / leave separate
+Preserve a previously confirmed association when editing an existing room.
+
+When confirmed, TV playback appears once. Sonos Arc remains available
+for its own music playback. This does not change audio routing.
+
+Room preview
+[Preview live media] [Sample preview]
+Sample: Sonos Arc - music artwork and track information
+Sample: Apple TV - programme artwork and playback information
+Sample: HTPC / Plex - film artwork and playback information
+
+[Back] [Save room] [Save room and add a screen]
+--------------------------------------------------------------------
+
+Use the same engine/provider matching and renderer for preview and screens.
+No guessed links between Apple TV and a Plex session. Uncertain identity or
+missing artwork uses the existing playback-information fallback. Logos remain
+the separate future upload decision recorded in TODO item 4.
+
+5. ADD A SCREEN FOR THE ROOM
+--------------------------------------------------------------------
+Add screen to Living room
+
+Screen name: [Living room screen                ]
+Open on:     [Browser / tablet v]
+             HA dashboard / Windows / ESP32
+             Show availability and requirements for each target.
+
+Media from: Living room
+  Sonos Arc, Apple TV, HTPC / Plex
+
+(x) Use this room's players
+    Adding or removing players in Living room updates this screen too.
+( ) Choose specific players for this screen
+    Opens an advanced player selector; retains a separate selection.
+
+Clock timezone: [Europe/Stockholm v]
+[Preview]
+
+[Back to room] [Save and exit] [Create screen]
+--------------------------------------------------------------------
+
+Room membership is selected once in the normal flow. Screen creation does
+not ask the user to tick the same three players again. Browser/tablet works
+first; HA/Windows/ESP32 descriptions must reflect actual support.
+
+6. DISPLAYS - ROOMS AND THEIR SCREENS
+--------------------------------------------------------------------
+Displays                                    Home: [My home v]
+
+LIVING ROOM
+Players: Sonos Arc | Apple TV | HTPC / Plex
+[Edit room players] [Preview room] [+ Add screen]
+
+  Living room screen       Browser / tablet
+  Uses Living room players
+  [Open] [Edit screen]
+
+  [+ Add another screen for Living room]
+
+KITCHEN
+Players: Kitchen Sonos
+No screens yet. [+ Add screen]
+
+[+ Create room]
+--------------------------------------------------------------------
+
+Example: add a tablet and an ESP32 to Living room. Both can use the same
+room selection; each keeps its own display identity, access link, target,
+clock settings and optional extras. Edit room players manages membership;
+Edit screen manages that screen's presentation and optional override.
+
+7. LATER CHANGES AND EMPTY STATES
+--------------------------------------------------------------------
+Edit Living room players
+[x] Sonos Arc
+[x] Apple TV
+[x] HTPC / Plex
+[ ] New player
+
+These screens use the room's players:
+  Living room screen
+  Living room tablet
+
+[Cancel] [Save room changes]
+--------------------------------------------------------------------
+
+A newly discovered player is offered for selection; it is not automatically
+added to a room. Once added deliberately, room-following screens include it.
+Screens using custom selections keep those selections.
+
+A room may be saved without players or screens. Explain how to add players
+before creating a media screen. Never fall back to players in other rooms.
+If selected players are idle/unavailable, show the normal idle/no-media state.
+Do not discard room membership because playback is temporarily unavailable.
+
+After first media success: [Add weather] [Add plants]
+Forecast location remains independent of the room and display clock timezone.
+
+PROPOSED CHANGE FROM THE CURRENT FLOW
+
+Current: create display -> choose room -> choose players again.
+Proposed: create room -> choose players -> attach one or more screens.
+
+New screens default to following their room. Existing displays preserve their
+IDs, links, player selections and existing opt-in/opt-out follow-room setting.
+Offer an explicit switch to Use this room's players; do not migrate silently.
+
+This document specifies the proposed interaction only. No setup UI, settings
+schema, migration, provider connection or deployment was changed.

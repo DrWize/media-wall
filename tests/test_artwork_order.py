@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import io
 import tempfile
 import unittest
@@ -155,7 +156,7 @@ class ArtworkOrderTests(unittest.TestCase):
 
     def test_per_source_override_preserves_other_source_and_default(self):
         with tempfile.TemporaryDirectory() as root:
-            store=SettingsStore(root)
+            store=legacy_store(root)
             value=store.snapshot(); value['media']['sources'].append({'id':'second','entity':'media_player.second','label':'Second'})
             store.save(value)
             store.update_from_public({'source_id':'second','source':{'artwork_priority':'plex_first'}})

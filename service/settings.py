@@ -25,6 +25,17 @@ ENTITY_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 NODE_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
+def display_feature_enabled(display, feature):
+    """Configured extras are enabled by default for legacy displays."""
+    if not display:
+        return False
+    if feature == 'plants':
+        return 'watercan' in display.get('modules', []) and display.get('plants_enabled', True)
+    if feature == 'weather':
+        return bool(display.get('idle_weather_entity')) and display.get('weather_enabled', True)
+    raise ValueError('Unknown display feature')
+
+
 def _hash_secret(value: str, salt: bytes | None = None) -> str:
     salt = salt or secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", value.encode("utf-8"), salt, PBKDF2_ROUNDS)
@@ -62,7 +73,7 @@ def migrate_source_pairs(settings):
         if "entity" in source:
             slot = "music" if source.get("kind") == "sonos" else "video"
             source[slot] = {key: source.pop(key) for key in
-                            ("entity", "kind", "artwork", "artwork_priority", "music_artwork_priority")
+                            ("entity", "kind", "artwork", "artwork_priority", "music_artwork_priority", "plex_client_id")
                             if key in source}
     if settings.get("schema", 1) < 2:
         music = next((s for s in sources if s.get("id") == "sonos-arc"), None)
@@ -76,16 +87,28 @@ def migrate_source_pairs(settings):
     return result
 
 
+def check_fields(value, allowed, section):
+    if not isinstance(value, dict):
+        raise ValueError(f'{section} must be an object')
+    if set(value) - allowed:
+        # Field names and values may contain secrets; do not echo supplied data.
+        raise ValueError(f'Unsupported field in {section}')
+
+
 def validate_settings(settings: dict) -> dict:
     """Validate and normalize the complete persisted settings document."""
     result = migrate_source_pairs(settings)
+    result.setdefault('installation_id', secrets.token_hex(16))
+    if not re.fullmatch(r'[a-f0-9]{32}', str(result['installation_id'])):
+        raise ValueError('Invalid installation identity')
     connections = result.setdefault("connections", {})
     ha = connections.setdefault("home_assistant", {})
     mqtt = connections.setdefault("mqtt", {})
     plex = connections.setdefault("plex", {})
     tmdb = connections.setdefault("tmdb", {})
-    ha["url"] = _valid_http_url(ha.get("url", ""), "Home Assistant URL")
+    ha["url"] = _valid_http_url(ha["url"], "Home Assistant URL") if ha.get("url") else ""
     mqtt["host"] = str(mqtt.get("host", "")).strip()
+    mqtt.setdefault('client_id', 'media-wall-' + secrets.token_hex(8))
     needs_mqtt = any(display.get("type", "esp32") == "esp32" for display in result.get("displays", []))
     if needs_mqtt and not mqtt["host"]:
         raise ValueError("MQTT host is required")
@@ -95,6 +118,8 @@ def validate_settings(settings: dict) -> dict:
         raise ValueError("MQTT port must be a number") from error
     if not 1 <= mqtt["port"] <= 65535:
         raise ValueError("MQTT port must be between 1 and 65535")
+    if not NODE_RE.fullmatch(str(mqtt['client_id'])):
+        raise ValueError('Invalid MQTT client identity')
     if plex.get("server_url"):
         plex["server_url"] = _valid_http_url(plex["server_url"], "Plex server URL")
     if not plex.get("client_id"):
@@ -103,8 +128,8 @@ def validate_settings(settings: dict) -> dict:
 
     media = result.setdefault("media", {})
     sources = media.setdefault("sources", [])
-    if not isinstance(sources, list) or not sources:
-        raise ValueError("At least one media source is required")
+    if not isinstance(sources, list) or (not sources and result.get("displays")):
+        raise ValueError("Displays require at least one media source")
     seen = set()
     for source in sources:
         source["id"] = str(source.get("id", "")).strip()
@@ -123,7 +148,16 @@ def validate_settings(settings: dict) -> dict:
                 raise ValueError(f"Invalid Home Assistant {slot} entity for {source['id']}")
             if not player["entity"].startswith("media_player."):
                 raise ValueError("Sources must use Home Assistant media players")
+            if 'suppress_tv_audio' in player and not isinstance(player['suppress_tv_audio'], bool):
+                raise ValueError('TV audio association must be a boolean')
             player.setdefault("artwork", "entity_picture")
+            if 'plex_client_id' in player:
+                client_id = player['plex_client_id']
+                if not isinstance(client_id, str) or len(client_id) > 256 or any(ord(c) < 32 for c in client_id):
+                    raise ValueError('Plex client identifier must be text of at most 256 characters')
+                player['plex_client_id'] = client_id.strip()
+                if slot != 'video' and player['plex_client_id']:
+                    raise ValueError('Plex playback fallback requires a video player')
             priority = player.setdefault("artwork_priority", "tmdb_first")
             if priority not in ("tmdb_first", "plex_first"):
                 raise ValueError(f"Invalid artwork priority for {source['id']}")
@@ -132,8 +166,8 @@ def validate_settings(settings: dict) -> dict:
                 raise ValueError(f"Invalid music artwork priority for {source['id']}")
 
     displays = result.setdefault("displays", [])
-    if not isinstance(displays, list) or not displays:
-        raise ValueError("At least one display is required")
+    if not isinstance(displays, list):
+        raise ValueError("Displays must be a list")
     display_names, display_ids, display_nodes, display_urls = set(), set(), set(), set()
     for display in displays:
         display["name"] = str(display.get("name", "")).strip()
@@ -143,6 +177,15 @@ def validate_settings(settings: dict) -> dict:
             raise ValueError("Display orientation must be portrait, landscape, an inverted orientation or keep current")
         if display["type"] not in ("esp32", "web"):
             raise ValueError("Display type must be esp32 or web")
+        if 'follow_room' in display and not isinstance(display['follow_room'], bool):
+            raise ValueError('Follow room must be a boolean')
+        for timezone_field in ('clock_timezone', 'weather_timezone'):
+            if display.get(timezone_field):
+                from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+                try:
+                    ZoneInfo(display[timezone_field])
+                except (ZoneInfoNotFoundError, ValueError, TypeError):
+                    raise ValueError('Invalid display timezone') from None
         if not display["name"] or not NODE_RE.fullmatch(str(display["id"])):
             raise ValueError("Each display needs a name and a stable ID")
         for key, used in (("name", display_names), ("id", display_ids)):
@@ -161,15 +204,35 @@ def validate_settings(settings: dict) -> dict:
         display.setdefault("web_token", secrets.token_urlsafe(32))
         if not isinstance(display["web_token"], str) or len(display["web_token"]) < 32:
             raise ValueError("Invalid display link")
+        if display.get('follow_room'):
+            display['source_ids'] = [s['id'] for s in sources if s.get('home_id') == display.get('home_id') and s.get('room_id', '') == display.get('room_id', '')]
         assigned = display.setdefault("source_ids", None)
         if assigned is not None and (not isinstance(assigned, list) or not assigned
                 or any(not isinstance(item, str) or item not in seen for item in assigned)
                 or len(set(assigned)) != len(assigned)):
             raise ValueError("Display source_ids must be null (all sources) or a nonempty list of unique existing source IDs")
+        if 'media_selections' in display:
+            selections = display['media_selections']
+            check_fields(selections, {'video', 'music'}, 'screen media selections')
+            for slot in ('video', 'music'):
+                values = selections.get(slot)
+                if not isinstance(values, list) or any(not isinstance(i, str) for i in values) or len(set(values)) != len(values):
+                    raise ValueError('Invalid screen media selections')
+            # Source membership can change through room-following or legacy Admin.
+            selected = assigned if assigned is not None else [s['id'] for s in sources]
+            for slot in ('video', 'music'):
+                selections[slot] = [i for i in selections[slot] if i in selected]
+            categorized = set(selections['video'] + selections['music'])
+            for source in sources:
+                if source['id'] in selected and source['id'] not in categorized:
+                    selections['music' if source.get('music') and not source.get('video') else 'video'].append(source['id'])
         display.setdefault("modules", ["media"])
         modules = display["modules"]
         if not isinstance(modules, list) or 'media' not in modules or any(m not in ('media', 'watercan') for m in modules) or len(set(modules)) != len(modules):
             raise ValueError('Display modules must contain media and optionally watercan')
+        for enabled_field in ('plants_enabled', 'weather_enabled'):
+            if enabled_field in display and not isinstance(display[enabled_field], bool):
+                raise ValueError(enabled_field + ' must be a boolean')
         weather = display.get('idle_weather_entity', '')
         if not isinstance(weather, str) or (weather and (not ENTITY_RE.fullmatch(weather) or not weather.startswith('weather.'))):
             raise ValueError('Idle weather must use a Home Assistant weather entity')
@@ -191,13 +254,34 @@ def validate_settings(settings: dict) -> dict:
     service = result.setdefault("service", {})
     for key, default, low, high in (
         ("poll_seconds", 3, 1, 300), ("source_rotation_seconds", 15, 3, 3600),
-        ("overlay_seconds", 10, 3, 300), ("stale_data_seconds", 20, 5, 3600)):
+        ("overlay_seconds", 10, 3, 300), ("stale_data_seconds", 20, 5, 3600),
+        ("watercan_display_seconds", 30, 5, 3600), ("weather_display_seconds", 30, 5, 3600)):
         try:
             service[key] = int(service.get(key, default))
         except (TypeError, ValueError) as error:
             raise ValueError(f"{key} must be a number") from error
         if not low <= service[key] <= high:
             raise ValueError(f"{key} is outside its supported range")
+    plants = result.setdefault('plants', {})
+    if not isinstance(plants, dict):
+        raise ValueError('Plant preferences must be an object')
+    for key, default, low, high in (('poll_seconds', 300, 10, 86400),
+                                   ('stale_seconds', 600, 11, 172800),
+                                   ('retry_seconds', 10, 1, 300)):
+        value = plants.setdefault(key, default)
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            raise ValueError(f'plants.{key} must be an integer between {low} and {high}')
+    if plants['stale_seconds'] <= plants['poll_seconds']:
+        raise ValueError('plants.stale_seconds must exceed plants.poll_seconds')
+    menu = result.setdefault('display_menu', {})
+    if not isinstance(menu, dict):
+        raise ValueError('Display menu preferences must be an object')
+    menu.setdefault('interaction', 'tap_info')
+    menu.setdefault('gear_visibility', 'on_tap')
+    if menu['interaction'] not in ('tap_info', 'tap_menu'):
+        raise ValueError('Display menu interaction must be tap_info or tap_menu')
+    if menu['gear_visibility'] not in ('on_tap', 'always'):
+        raise ValueError('Gear visibility must be on_tap or always')
     weather = result.setdefault('weather', {})
     if not isinstance(weather, dict):
         raise ValueError('Weather preferences must be an object')
@@ -211,25 +295,19 @@ def validate_settings(settings: dict) -> dict:
 
 def default_settings() -> dict:
     return {
-        "schema": 1,
+        "schema": 2,
         "admin": None,
         "connections": {
-            "home_assistant": {"url": "http://homeassistant.local:8123", "token": ""},
-            "mqtt": {"host": "homeassistant.local", "port": 1883, "username": "", "password": ""},
+            "home_assistant": {"url": "", "token": ""},
+            "mqtt": {"host": "", "port": 1883, "username": "", "password": ""},
             "plex": {"server_url": "", "token": "", "client_id": secrets.token_hex(16)},
             "tmdb": {"token": ""},
         },
         "service": {"poll_seconds": 3, "source_rotation_seconds": 15,
-                    "overlay_seconds": 10, "stale_data_seconds": 20},
-        "media": {"sources": [{"id": "living-room-media", "entity": "media_player.example",
-                                "label": "Living room", "artwork": "entity_picture",
-                                "artwork_priority": "tmdb_first",
-                                "music_artwork_priority": "album_first"}]},
-        "displays": [{"name": "portrait-panel", "node": "nowplaying_7",
-                      "url": "http://nowplaying_7.local", "modules": ["media"],
-                      "transition": {"mode": "black_swap", "cover_ms": 100, "settle_ms": 850},
-                      "orientations": {"portrait": {"rotate": 1, "width": 480, "height": 800},
-                                       "landscape": {"rotate": 0, "width": 800, "height": 480}}}],
+                    "overlay_seconds": 10, "stale_data_seconds": 20,
+                    "watercan_display_seconds": 30, "weather_display_seconds": 30},
+        "media": {"sources": []},
+        "displays": [],
     }
 
 
@@ -251,7 +329,6 @@ class SettingsStore:
         else:
             self._settings = self._migrate(config_path)
             self._write(self._settings)
-        self._setup_code_hash = self._settings.get("setup_code_hash")
 
     def _migrate(self, config_path):
         settings = default_settings()
@@ -321,6 +398,7 @@ class SettingsStore:
             "media": copy.deepcopy(value["media"]),
             "displays": copy.deepcopy(value["displays"]),
             "weather": copy.deepcopy(value['weather']),
+            "display_menu": copy.deepcopy(value['display_menu']),
         })
         return config
 
@@ -330,6 +408,9 @@ class SettingsStore:
         return {
             "username": (value.get("admin") or {}).get("username", ""),
             "weather": copy.deepcopy(value['weather']),
+            "service": copy.deepcopy(value['service']),
+            "plants": copy.deepcopy(value['plants']),
+            "display_menu": copy.deepcopy(value['display_menu']),
             "connections": {
                 "home_assistant": {"url": connections["home_assistant"].get("url", ""),
                                    "token_configured": bool(connections["home_assistant"].get("token"))},
@@ -341,9 +422,9 @@ class SettingsStore:
                          "token_configured": bool(connections["plex"].get("token"))},
                 "tmdb": {"token_configured": bool(connections["tmdb"].get("token"))},
             },
-            "source": copy.deepcopy(value["media"]["sources"][0]),
+            "source": copy.deepcopy(value["media"]["sources"][0]) if value["media"]["sources"] else None,
             "sources": copy.deepcopy(value["media"]["sources"]),
-            "display": self._public_display(value["displays"][0]),
+            "display": self._public_display(value["displays"][0]) if value["displays"] else None,
             "displays": [self._public_display(display) for display in value["displays"]],
         }
 
@@ -352,13 +433,33 @@ class SettingsStore:
         return {key: copy.deepcopy(value) for key, value in display.items() if key != "web_token"}
 
     def candidate_from_public(self, payload):
+        check_fields(payload, {'connections', 'sources', 'source', 'source_id', 'displays',
+                               'display', 'weather', 'service', 'plants', 'display_menu'}, 'settings')
         candidate = self.snapshot()
+        for section, allowed in (
+            ('service', {'poll_seconds', 'source_rotation_seconds', 'overlay_seconds', 'stale_data_seconds',
+                         'watercan_display_seconds', 'weather_display_seconds'}),
+            ('plants', {'poll_seconds', 'stale_seconds', 'retry_seconds'}),
+            ('display_menu', {'interaction', 'gear_visibility'})):
+            if section in payload:
+                check_fields(payload[section], allowed, section)
+                if section == 'service' and any(isinstance(v, bool) or not isinstance(v, int) for v in payload[section].values()):
+                    raise ValueError('Service timings must be integers')
+                candidate[section].update(payload[section])
         if 'weather' in payload:
             if not isinstance(payload['weather'], dict) or not set(payload['weather']) <= {'language', 'clock_format'}:
                 raise ValueError('Invalid weather preferences')
             candidate['weather'].update(payload['weather'])
         connections = candidate["connections"]
         incoming = payload.get("connections", {})
+        check_fields(incoming, {'home_assistant', 'mqtt', 'plex', 'tmdb'}, 'connections')
+        for name, allowed in (
+            ('home_assistant', {'url', 'token', 'token_configured'}),
+            ('mqtt', {'host', 'port', 'username', 'password', 'password_configured'}),
+            ('plex', {'server_url', 'token', 'token_configured', 'client_id'}),
+            ('tmdb', {'token', 'token_configured'})):
+            if name in incoming:
+                check_fields(incoming[name], allowed, 'connections.' + name)
         for name in ("home_assistant", "mqtt", "plex"):
             for key, value in incoming.get(name, {}).items():
                 if key not in ("token", "password", "token_configured", "password_configured") and value is not None:
@@ -372,8 +473,13 @@ class SettingsStore:
         if "token" in incoming.get("plex", {}) and incoming["plex"]["token"]:
             connections["plex"]["token"] = incoming["plex"]["token"]
         if "sources" in payload:
+            if not isinstance(payload['sources'], list):
+                raise ValueError('Sources must be a list')
+            for source in payload['sources']:
+                self._check_source(source)
             candidate["media"]["sources"] = copy.deepcopy(payload["sources"])
         if payload.get("source"):
+            self._check_source(payload['source'])
             source_id = payload.get("source_id", candidate["media"]["sources"][0]["id"])
             source = next((item for item in candidate["media"]["sources"] if item["id"] == source_id), None)
             if source is None:
@@ -381,13 +487,20 @@ class SettingsStore:
             incoming_source = copy.deepcopy(payload["source"])
             slot = "music" if source.get("music") and not source.get("video") else "video"
             player_changes = {key: incoming_source.pop(key) for key in
-                              ("entity", "kind", "artwork", "artwork_priority", "music_artwork_priority")
+                              ("entity", "kind", "artwork", "artwork_priority", "music_artwork_priority", "plex_client_id")
                               if key in incoming_source}
             if player_changes:
                 source.setdefault(slot, {})
                 source[slot] = {**(source.get(slot) or {}), **player_changes}
             source.update(incoming_source)
         if "displays" in payload:
+            if not isinstance(payload['displays'], list):
+                raise ValueError('Displays must be a list')
+            for display in payload['displays']:
+                check_fields(display, {'id', 'name', 'type', 'node', 'url', 'source_ids',
+                                      'preferred_orientation', 'modules', 'plants_enabled', 'weather_enabled', 'idle_weather_entity',
+                                      'weather_location_name', 'orientations', 'transition',
+                                      'home_id', 'room_id', 'follow_room', 'target', 'clock_timezone', 'weather_timezone', 'media_selections'}, 'display')
             previous = {display.get("id"): display for display in candidate["displays"]}
             candidate["displays"] = copy.deepcopy(payload["displays"])
             for display in candidate["displays"]:
@@ -397,7 +510,9 @@ class SettingsStore:
                 if old:
                     display["web_token"] = old["web_token"]
         if payload.get("display"):
-            for key in ("name", "node", "url", "source_ids", "type", "preferred_orientation", "modules", "idle_weather_entity", "weather_location_name"):
+            check_fields(payload['display'], {'name', 'node', 'url', 'source_ids', 'type',
+                         'preferred_orientation', 'modules', 'plants_enabled', 'weather_enabled', 'idle_weather_entity', 'weather_location_name'}, 'display')
+            for key in ("name", "node", "url", "source_ids", "type", "preferred_orientation", "modules", "plants_enabled", "weather_enabled", "idle_weather_entity", "weather_location_name"):
                 if key in payload["display"]:
                     candidate["displays"][0][key] = payload["display"][key]
             if candidate['displays'][0].get('type', 'esp32') != self.snapshot()['displays'][0].get('type', 'esp32'):
@@ -406,6 +521,14 @@ class SettingsStore:
 
     def update_from_public(self, payload):
         return self.save(self.candidate_from_public(payload))
+
+    @staticmethod
+    def _check_source(source):
+        player_fields = {'entity', 'kind', 'artwork', 'artwork_priority', 'music_artwork_priority', 'plex_client_id', 'suppress_tv_audio'}
+        check_fields(source, {'id', 'label', 'music', 'video', 'home_id', 'room_id'} | player_fields, 'source')
+        for slot in ('music', 'video'):
+            if source.get(slot) is not None:
+                check_fields(source[slot], player_fields, 'source.' + slot)
 
     def remember_panel_orientation(self, display_id, orientation):
         with self.lock:
@@ -427,36 +550,23 @@ class SettingsStore:
     def setup_required(self):
         return not bool(self.snapshot().get("admin"))
 
-    def new_setup_code(self):
-        code = "-".join((secrets.token_hex(2).upper(), secrets.token_hex(2).upper(), secrets.token_hex(2).upper()))
-        self._setup_code_hash = _hash_secret(code)
-        with self.lock:
-            self._settings["setup_code_hash"] = self._setup_code_hash
-            self._write(self._settings)
-        return code
-
-    def has_setup_code(self):
-        return bool(self._setup_code_hash)
-
-    def setup_code_for_startup(self):
-        if self.pending_setup_path.exists():
-            code = self.pending_setup_path.read_text(encoding="utf-8").strip()
-            self.pending_setup_path.unlink(missing_ok=True)
-            if code and self._setup_code_hash and _verify_secret(code, self._setup_code_hash):
-                return code
-        return self.new_setup_code()
-
-    def create_admin(self, code, username, password):
-        if not self.setup_required() or not self._setup_code_hash or not _verify_secret(code, self._setup_code_hash):
-            raise ValueError("The setup code is invalid or has expired")
+    def create_admin(self, username, password):
+        if not isinstance(username, str):
+            raise ValueError('Enter a username')
         username = str(username or "").strip()
-        if len(username) < 3 or len(password or "") < 10:
+        if len(username) < 3 or not isinstance(password, str) or len(password) < 10:
             raise ValueError("Use a username of at least 3 characters and a password of at least 10 characters")
-        candidate = self.snapshot()
-        candidate["admin"] = {"username": username, "password_hash": _hash_secret(password)}
-        candidate.pop("setup_code_hash", None)
-        self.save(candidate)
-        self._setup_code_hash = None
+        with self.lock:
+            if not self.setup_required():
+                raise ValueError("An administrator already exists. Sign in instead.")
+            candidate = self.snapshot()
+            if 'onboarding' not in candidate:
+                from service.onboarding import progress
+                candidate['onboarding'] = progress(candidate)
+            candidate["admin"] = {"username": username, "password_hash": _hash_secret(password)}
+            candidate.pop("setup_code_hash", None)  # Discard obsolete bootstrap state on migration.
+            self.save(candidate)
+            self.pending_setup_path.unlink(missing_ok=True)
 
     def verify_admin(self, username, password):
         admin = self.snapshot().get("admin") or {}
@@ -473,16 +583,13 @@ class SettingsStore:
         self.save(value)
 
     def reset_admin(self):
-        value = self.snapshot()
-        value["admin"] = None
-        self.save(value)
-        code = self.new_setup_code()
-        self.pending_setup_path.write_text(code, encoding="utf-8")
-        try:
-            os.chmod(self.pending_setup_path, 0o600)
-        except OSError:
-            pass
-        return code
+        with self.lock:
+            value = self.snapshot()
+            value["admin"] = None
+            value.pop("setup_code_hash", None)
+            self.save(value)
+            self.pending_setup_path.unlink(missing_ok=True)
+            SessionManager(data_root=self.root).destroy_all()
 
 
 SESSION_LIFETIME = 30 * 24 * 60 * 60

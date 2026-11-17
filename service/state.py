@@ -41,7 +41,8 @@ class LiveState:
         allowed = ("id", "label", "title", "subtitle", "media_type", "artist", "album", "year",
                    "series_title", "season", "episode", "episode_title", "overview", "genre",
                    "rating", "runtime", "position", "duration", "state", "source_name",
-                   "artwork_provider", "tmdb_url", "artwork_public_url", "timing_operation")
+                   "artwork_provider", "tmdb_url", "artwork_public_url", "timing_operation",
+                   "app_id", "app_name", "channel")
         for source in sources:
             safe.append({key: copy.deepcopy(source.get(key)) for key in allowed if source.get(key) is not None})
         active_ids = {source["id"] for source in safe}

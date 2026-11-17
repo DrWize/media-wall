@@ -1,5 +1,6 @@
 """Weather presentation from cached data; no network access."""
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 import math
 from service.weather import STOCKHOLM, timestamp
 
@@ -45,25 +46,29 @@ def icon(condition, day=True):
     return name
 
 def present(snapshot, settings=None, location='', now=None):
-    now=(now or datetime.now(STOCKHOLM)).astimezone(STOCKHOLM)
     settings=settings or {}; lang=settings.get('language','sv'); clock=settings.get('clock_format','24h')
-    words=WORDS[lang]; day=daylight(snapshot.get('sun',{}),now); condition=snapshot.get('condition','unknown')
+    forecast_zone=ZoneInfo(settings.get('forecast_timezone') or snapshot.get('timezone') or 'Europe/Stockholm')
+    clock_zone=ZoneInfo(settings.get('clock_timezone') or 'Europe/Stockholm')
+    now=(now or datetime.now(STOCKHOLM)).astimezone(forecast_zone)
+    clock_now=now.astimezone(clock_zone)
+    sun=snapshot.get('sun',{}) if forecast_zone == clock_zone else {}
+    words=WORDS[lang]; day=daylight(sun,now); condition=snapshot.get('condition','unknown')
     if condition=='sunny' and not day: condition='clear-night'
     elif condition=='clear-night' and day: condition='sunny'
     theme='night' if not day else 'rain' if condition in ('rainy','pouring','lightning','lightning-rainy') else 'snow' if condition in ('snowy','snowy-rainy','hail') else 'sun' if condition=='sunny' else 'cloud'
     def row(item, daily=False):
-        stamp=datetime.fromisoformat(item['datetime']).astimezone(STOCKHOLM)
+        stamp=datetime.fromisoformat(item['datetime']).astimezone(forecast_zone)
         return {**item,'label': words['today'] if daily and stamp.date()==now.date() else DAYS[lang][stamp.weekday()] if daily else local_time(stamp,clock),
-                'icon':icon(item['condition'], daylight(snapshot.get('sun',{}),stamp) if not daily else True)}
+                'icon':icon(item['condition'], daylight(sun,stamp) if not daily else True)}
     hourly=[row(item) for item in snapshot.get('hourly',[]) if datetime.fromisoformat(item['datetime'])>now][:6]
-    daily=[row(item,True) for item in snapshot.get('daily',snapshot.get('forecast',[])) if datetime.fromisoformat(item['datetime']).astimezone(STOCKHOLM).date()>=now.date()][:5]
+    daily=[row(item,True) for item in snapshot.get('daily',snapshot.get('forecast',[])) if datetime.fromisoformat(item['datetime']).astimezone(forecast_zone).date()>=now.date()][:5]
     def on_date(date):
-        return next((item for item in daily if datetime.fromisoformat(item['datetime']).astimezone(STOCKHOLM).date()==date),{})
+        return next((item for item in daily if datetime.fromisoformat(item['datetime']).astimezone(forecast_zone).date()==date),{})
     today=on_date(now.date())
     tomorrow=on_date(now.date()+timedelta(days=1))
     status=words['connecting'] if snapshot.get('connecting') else words['stale'] if snapshot.get('stale') else words['partial'] if any(snapshot.get('failures',{}).values()) else ''
     updated=snapshot.get('source_updated_at')
-    return dict(location=location or snapshot.get('friendly_name') or 'Home', clock=local_time(now,clock), date=f"{DAYS[lang][now.weekday()]} {now:%d.%m}",
+    return dict(location=location or snapshot.get('friendly_name') or 'Home', clock=local_time(clock_now,clock), date=f"{DAYS[lang][clock_now.weekday()]} {clock_now:%d.%m}",
                 condition=CONDITIONS.get(condition,CONDITIONS['unknown'])[0 if lang=='sv' else 1],icon=icon(condition,day),theme=theme,color=PALETTE[theme],
                 hourly=hourly,daily=daily,today=today,tomorrow=tomorrow,words=words,status=status,
-                updated=local_time(datetime.fromisoformat(updated).astimezone(STOCKHOLM),clock) if updated else '—')
+                updated=local_time(datetime.fromisoformat(updated).astimezone(forecast_zone),clock) if updated else '—')

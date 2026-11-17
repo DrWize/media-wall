@@ -4,6 +4,8 @@ from __future__ import annotations
 from service.timing import TimingLog, browser_records
 
 import io
+import base64
+import binascii
 import math
 import re
 import json
@@ -12,6 +14,8 @@ import secrets
 import shutil
 import threading
 import time
+from html import escape
+from datetime import datetime, timezone
 from functools import lru_cache
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,11 +28,14 @@ import requests
 
 from service.media import fit_artwork, select_source
 from service.providers import check_plex_signin, start_plex_signin
-from service.version import VERSION
+from service.version import VERSION, BUILD_DATE
 from service.display_access import LaunchCodes
+from service.channel_logos import ChannelLogos
 from service.display_menu import SPEC, timings
-from service.settings import SessionManager, SESSION_LIFETIME
+from service.settings import SessionManager, SESSION_LIFETIME, display_feature_enabled
 from service.state import LiveState
+from service.onboarding import progress, public_progress, save_progress, discover, merge_discovery, preview_media, required as onboarding_required
+from service.playback_probe import PlaybackProbe
 
 
 SOURCES = [
@@ -74,6 +81,28 @@ def artwork(source_id, width, height):
     return output.getvalue()
 
 
+def _ha_entities(settings, domain):
+    config = settings['connections']['home_assistant']
+    try:
+        response = requests.get(config['url'].rstrip('/') + '/api/states',
+                                headers={'Authorization': 'Bearer ' + config.get('token', '')}, timeout=8)
+        response.raise_for_status()
+        states = response.json()
+        if not isinstance(states, list):
+            raise ValueError('Invalid states')
+        entities = [{'entity': state['entity_id'],
+                     'label': str((state.get('attributes') or {}).get('friendly_name') or state['entity_id']),
+                     'available': state.get('state') not in ('unknown', 'unavailable')}
+                    for state in states if state.get('entity_id', '').startswith(domain + '.')]
+        return sorted(entities, key=lambda item: (not item['available'], item['label'].casefold(), item['entity']))
+    except (requests.RequestException, OSError, ValueError, TypeError, AttributeError, KeyError):
+        raise RuntimeError('Home Assistant entities could not be loaded. Check the saved connection and try again.') from None
+
+
+def _weather_entities(settings):
+    return _ha_entities(settings, 'weather')
+
+
 def _media_players(settings):
     config = settings['connections']['home_assistant']
     try:
@@ -107,7 +136,7 @@ def _test_connection(settings, target):
         config = connections[target]
         connected = threading.Event()
         outcome = []
-        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id='esp32-nowplaying-settings-test')
+        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id='media-wall-test-' + secrets.token_hex(8))
         client.username_pw_set(config.get('username'), config.get('password'))
         # Paho 2.x supplies a ReasonCode object here.  It compares to the
         # numeric success code, but intentionally cannot be coerced with int().
@@ -178,15 +207,18 @@ class PreviewHandler(BaseHTTPRequestHandler):
     def redirect(self, path):
         self.reply(303, b'', headers={'Location': path})
 
-    def body_json(self):
+    def body_json(self, maximum=128 * 1024):
         try:
             length = int(self.headers.get('Content-Length', '0'))
         except ValueError as error:
             raise ValueError('Invalid request') from error
-        if length < 0 or length > 128 * 1024:
+        if length < 0 or length > maximum:
             raise ValueError('Request is too large')
         try:
-            return json.loads(self.rfile.read(length) or b'{}')
+            value = json.loads(self.rfile.read(length) or b'{}')
+            if not isinstance(value, dict):
+                raise ValueError('JSON request must be an object')
+            return value
         except (ValueError, UnicodeDecodeError) as error:
             raise ValueError('Invalid JSON') from error
 
@@ -216,7 +248,13 @@ class PreviewHandler(BaseHTTPRequestHandler):
         return session
 
     def _static(self, name, kind):
-        self.reply(200, Path(__file__).with_name(name).read_bytes(), kind)
+        data = Path(__file__).with_name(name).read_bytes()
+        if name in ('settings.html', 'setup.html'):
+            from zoneinfo import ZoneInfo
+            year = str(datetime.now(ZoneInfo('Europe/Stockholm')).year)
+            data = data.decode('utf-8').replace('{{PROJECT_YEAR}}', year).replace(
+                '{{PROJECT_VERSION}}', escape(VERSION)).replace('{{PROJECT_BUILD_DATE}}', escape(BUILD_DATE)).encode('utf-8')
+        self.reply(200, data, kind)
 
     def wall_display(self, display_id, token=None):
         if not self.server.settings:
@@ -228,7 +266,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
         jar = cookies.SimpleCookie(self.headers.get('Cookie', ''))
         stored = jar.get('wall_' + display_id)
         candidate = token if token is not None else (stored.value if stored else '')
-        return display if secrets.compare_digest(candidate, display['web_token']) else None
+        return display if secrets.compare_digest(candidate.encode('utf-8'), display['web_token'].encode('utf-8')) else None
 
     def wall_sources(self, display):
         snapshot = self.server.live_state.snapshot()
@@ -239,8 +277,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
     def presentation(self, display=None):
         config = self.server.settings.effective_config() if self.server.settings else {}
-        return {**timings(config), 'modules': display.get('modules', ['media']) if display else ['media'],
-                'weather_enabled': bool(display and display.get('idle_weather_entity')),
+        return {**timings(config), 'modules': ['media', 'watercan'] if display_feature_enabled(display, 'plants') else ['media'],
+                'weather_enabled': display_feature_enabled(display, 'weather'),
                 'display_id': display.get('id') if display else None}
 
     def configured_display(self, display_id):
@@ -249,10 +287,13 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
     def weather_reply(self, display):
         entity = display.get('idle_weather_entity')
-        if not entity:
+        if not display_feature_enabled(display, 'weather'):
             self.reply_json(403, {'error': 'Weather is disabled for this display'})
             return
         prefs = self.server.settings.snapshot().get('weather', {'language': 'sv', 'clock_format': '24h'})
+        prefs.update(clock_timezone=display.get('clock_timezone', 'Europe/Stockholm'))
+        if display.get('weather_timezone'):
+            prefs['forecast_timezone'] = display['weather_timezone']
         self.reply_json(200, {'data': self.server.live_state.weather.snapshot(entity),
                              'settings': prefs, 'location': display.get('weather_location_name', '')})
 
@@ -299,6 +340,37 @@ class PreviewHandler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         try:
             parts = url.path.strip('/').split('/')
+            if len(parts) == 4 and parts[:2] == ['api', 'companion']:
+                # Server-to-server display grant only; Admin sessions cannot widen it.
+                authorization = self.headers.get('Authorization', '')
+                token = authorization[7:] if authorization.startswith('Bearer ') else ''
+                display = self.wall_display(parts[2], token)
+                if not display:
+                    self.reply_json(403, {'error': 'Display access expired or was replaced'})
+                    return
+                if parts[3] == 'info':
+                    self.reply_json(200, {'protocol': 1, 'service_version': VERSION,
+                                         'installation_id': self.server.settings.snapshot()['installation_id'],
+                                         'display_id': display['id'], 'display_name': display['name'],
+                                         'capabilities': ['media_state', 'media_artwork']})
+                    return
+                snapshot = self.wall_sources(display)
+                if parts[3] == 'state':
+                    selected = select_source(snapshot['sources'], query.get('selected', [None])[0], query.get('next') == ['1'])
+                    self.reply_json(200, {**snapshot, **self.presentation(display),
+                                         'modules': ['media'], 'weather_enabled': False,
+                                         'selected': selected, 'display': display['name']})
+                    return
+                if parts[3] == 'artwork':
+                    source_id = query.get('source', [''])[0]
+                    if source_id not in {source['id'] for source in snapshot['sources']}:
+                        self.reply(404, 'Artwork unavailable')
+                        return
+                    data = self.server.live_state.image(source_id, (800, 800))
+                    self.reply(200, data, 'image/png') if data else self.reply(404, 'Artwork unavailable')
+                    return
+                self.reply_json(404, {'error': 'Unsupported companion operation'})
+                return
             if len(parts) == 3 and parts[:2] == ['wall', 'launch']:
                 grant = self.server.launch_codes.consume(parts[2])
                 display = self.wall_display(*grant) if grant else None
@@ -348,7 +420,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
             if url.path == '/display-menu.css':
                 self._static('display-menu.css', 'text/css; charset=utf-8')
                 return
-            if url.path in ('/wall.js' , '/wall.css', '/watercan.js', '/watercan.css', '/timing-client.js', '/weather.js', '/weather.css'):
+            if url.path == '/display-gear.svg':
+                from service.menu_assets import gear_svg
+                self.reply(200, gear_svg(), 'image/svg+xml', {'Cache-Control': 'public, max-age=86400'})
+                return
+            if url.path in ('/wall.js', '/renderer.js', '/wall.css', '/watercan.js', '/watercan.css', '/timing-client.js', '/weather.js', '/weather.css'):
                 self._static(url.path[1:], 'text/javascript; charset=utf-8' if url.path.endswith('.js') else 'text/css; charset=utf-8')
                 return
             if len(parts)==3 and parts[0]=='weather-icons' and parts[1] in ('animated','static'):
@@ -372,7 +448,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
                     self.weather_reply(display)
                     return
                 if parts[3] in ('watercan', 'plant-thumbnail'):
-                    if 'watercan' not in display.get('modules', []):
+                    if not display_feature_enabled(display, 'plants'):
                         self.reply_json(403, {'error': 'Watercan is disabled for this display'})
                         return
                     self.watercan_reply(parts[3] == 'plant-thumbnail', query)
@@ -391,6 +467,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 session = self.session()
                 self.reply_json(200, {'service_version': VERSION,
                                       'setup_required': self.server.settings.setup_required() if self.server.settings else False,
+                                      'onboarding_required': onboarding_required(self.server.settings.snapshot()) if self.server.settings else False,
+                                      **({'desktop_installer_available': Path(__file__).with_name('downloads').joinpath('MediaWallDisplay-Setup.exe').is_file()} if session else {}),
                                       'authenticated': bool(session), 'csrf': session.get('csrf') if session else None})
                 return
             if url.path in ('/login', '/auth.js', '/auth.css'):
@@ -409,6 +487,61 @@ class PreviewHandler(BaseHTTPRequestHandler):
                     self.reply_json(401, {'error': 'Authentication required'})
                 else:
                     self.redirect('/login')
+                return
+            if url.path in ('/', '/admin') and self.server.settings and onboarding_required(self.server.settings.snapshot()):
+                self.redirect('/setup')
+                return
+            if url.path in ('/setup', '/setup.js', '/setup.css', '/setup-preview.css', '/device-picker.js', '/channel-logos.js', '/screen-setup.js', '/project-footer.css', '/screen-extras.js', '/screen-extras.css'):
+                name = 'setup.html' if url.path == '/setup' else url.path[1:]
+                self._static(name, 'text/html; charset=utf-8' if name.endswith('.html') else 'text/javascript; charset=utf-8' if name.endswith('.js') else 'text/css; charset=utf-8')
+                return
+            if url.path == '/api/channel-logos':
+                known = {('app_name', 'TV4'): {'kind': 'app_name', 'value': 'TV4', 'label': 'TV4 / TV4 Play'}}
+                for snapshot in (self.server.live_state.snapshot(), self.server.onboarding_preview_state.snapshot()):
+                    for source in snapshot['sources']:
+                        for kind in ('app_name', 'app_id', 'channel'):
+                            value = source.get(kind)
+                            if isinstance(value, str) and value.strip():
+                                known[(kind, value)] = {'kind': kind, 'value': value, 'label': value}
+                self.reply_json(200, {'logos': self.server.channel_logos.public(), 'identities': list(known.values())})
+                return
+            if url.path == '/api/onboarding':
+                self.reply_json(200, public_progress(self.server.settings))
+                return
+            if url.path == '/api/onboarding/viewer-template':
+                template = Path(__file__).with_name('wall.html').read_text(encoding='utf-8').split('<body>', 1)[1].split('</body>', 1)[0]
+                self.reply(200, template, 'text/html; charset=utf-8')
+                return
+            if url.path == '/api/channel-logos/image':
+                data = self.server.channel_logos.image(query.get('id', [''])[0])
+                self.reply(200, data, 'image/jpeg') if data else self.reply(404, 'Logo unavailable')
+                return
+            if url.path == '/api/onboarding/artwork':
+                data = self.server.onboarding_preview_state.image(query.get('source', [''])[0])
+                self.reply(200, data, 'image/png') if data else self.reply(404, 'Artwork unavailable')
+                return
+            if url.path == '/api/onboarding/playback/artwork':
+                try:
+                    data = self.server.playback_probe.artwork(self.server.settings, query.get('entity', [''])[0])
+                except (requests.RequestException, OSError, ValueError):
+                    data = None
+                self.reply(200, data, 'image/png') if data else self.reply(404, 'Artwork unavailable')
+                return
+            if url.path == '/api/settings/weather-entities':
+                try:
+                    self.reply_json(200, {'weather': _weather_entities(self.server.settings.snapshot())})
+                except RuntimeError as error:
+                    self.reply_json(502, {'error': str(error)})
+                return
+            if url.path in ('/api/onboarding/extras', '/api/settings/extras'):
+                if url.path == '/api/onboarding/extras' and not progress(self.server.settings.snapshot())['completed']:
+                    raise ValueError('Finish your media display before adding extras')
+                try:
+                    settings = self.server.settings.snapshot()
+                    self.reply_json(200, {'weather': _ha_entities(settings, 'weather'),
+                                          'plants': _ha_entities(settings, 'plant')})
+                except RuntimeError as error:
+                    self.reply_json(502, {'error': str(error)})
                 return
             if url.path in ('/', '/preview.js', '/preview.css'):
                 name, kind = {'/': ('preview.html', 'text/html; charset=utf-8'),
@@ -506,7 +639,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
         action = data.get('action')
         accepted = False
         if action == 'page_start':
-            if display and 'watercan' not in display.get('modules', []):
+            if display and not display_feature_enabled(display, 'plants'):
                 raise ValueError('Watercan is disabled for this display')
             accepted = tracker.page(scope, client, name, 'browser', operation) == operation
         elif action in ('observed', 'selected'):
@@ -534,20 +667,26 @@ class PreviewHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urlsplit(self.path)
         try:
-            data = self.body_json()
+            if url.path == '/api/channel-logos/upload' and not self.require_csrf():
+                return
+            data = self.body_json(3 * 1024 * 1024 if url.path == '/api/channel-logos/upload' else 128 * 1024)
             if url.path == '/api/auth/setup':
+                origin = self.headers.get('Origin')
+                if self.headers.get('Sec-Fetch-Site') not in (None, 'same-origin', 'none') or (origin and (urlsplit(origin).netloc != self.headers.get('Host') or urlsplit(origin).scheme not in ('http', 'https'))):
+                    self.reply_json(403, {'error': 'Same-origin request required'})
+                    return
                 if not self.server.settings or not self.server.settings.setup_required():
                     raise ValueError('Setup is not available')
-                self.server.settings.create_admin(data.get('code'), data.get('username'), data.get('password'))
-                session_id, csrf = self.server.sessions.create(data.get('username'))
-                self.reply_json(200, {'ok': True, 'csrf': csrf}, {'Set-Cookie': cookie_header(session_id)})
+                self.server.settings.create_admin(data.get('username'), data.get('password'))
+                session_id, csrf = self.server.sessions.create(self.server.settings.public()['username'])
+                self.reply_json(200, {'ok': True, 'csrf': csrf, 'onboarding_required': True}, {'Set-Cookie': cookie_header(session_id)})
                 return
             if url.path == '/api/auth/login':
                 if not self.server.settings or not self.server.settings.verify_admin(data.get('username'), data.get('password')):
                     self.reply_json(401, {'error': 'Invalid username or password'})
                     return
                 session_id, csrf = self.server.sessions.create(data.get('username'))
-                self.reply_json(200, {'ok': True, 'csrf': csrf}, {'Set-Cookie': cookie_header(session_id)})
+                self.reply_json(200, {'ok': True, 'csrf': csrf, 'onboarding_required': onboarding_required(self.server.settings.snapshot())}, {'Set-Cookie': cookie_header(session_id)})
                 return
             parts = url.path.strip('/').split('/')
             if len(parts) == 4 and parts[:2] == ['api', 'wall'] and parts[3] in ('timings', 'operations'):
@@ -568,6 +707,74 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 return
             session = self.require_csrf()
             if not session:
+                return
+            if url.path == '/api/channel-logos/upload':
+                try:
+                    encoded = data.get('jpg', '')
+                    if not isinstance(encoded, str):
+                        raise ValueError
+                    image = base64.b64decode(encoded, validate=True)
+                except (ValueError, binascii.Error):
+                    raise ValueError('Choose a valid JPG image') from None
+                record = self.server.channel_logos.upload(data.get('kind'), data.get('value'), image)
+                self.reply_json(200, {'id': record['id'], 'ok': True})
+                return
+            if url.path == '/api/channel-logos/remove':
+                self.server.channel_logos.remove(data.get('id'))
+                self.reply_json(200, {'ok': True})
+                return
+            if url.path == '/api/onboarding/preview':
+                with self.server.onboarding_preview_lock:
+                    self.reply_json(200, preview_media(self.server.settings, self.server.onboarding_preview_state))
+                return
+            if url.path == '/api/onboarding/playback':
+                self.reply_json(200, self.server.playback_probe.scan(self.server.settings))
+                return
+            if url.path == '/api/onboarding/discover':
+                candidate = self.server.settings.candidate_from_public({'connections': data.get('connections', {})})
+                _test_connection(candidate, 'home_assistant')
+                discovered = discover(candidate)
+                with self.server.settings.lock:
+                    # Merge only the connection fields, preserving any concurrent progress.
+                    candidate = self.server.settings.candidate_from_public({'connections': data.get('connections', {})})
+                    self.server.settings.save(candidate)
+                    result = merge_discovery(self.server.settings, discovered)
+                self.reply_json(200, {**result, 'warning': discovered['warning']})
+                return
+            if url.path == '/api/onboarding':
+                with self.server.display_mutation_lock:
+                    previous = self.server.settings.snapshot()
+                    result = save_progress(self.server.settings, data, _test_connection)
+                    if data.get('action') in ('finish', 'apply'):
+                        try:
+                            candidate = self.server.settings.snapshot()
+                            display = next(d for d in candidate['displays'] if d['id'] == result.get('last_display_id')) if data.get('action') == 'finish' else None
+                            if display and display['type'] == 'esp32':
+                                _test_connection(candidate, 'mqtt')
+                                response = requests.get(display['url'] + '/api/config/gui/', timeout=8)
+                                response.raise_for_status()
+                            if self.server.on_apply:
+                                self.server.on_apply()
+                        except Exception:
+                            self.server.settings.save(previous)
+                            raise
+                    self.reply_json(200, result)
+                return
+            if url.path == '/api/settings/backup':
+                password = data.get('current_password') if isinstance(data, dict) else None
+                if not isinstance(password, str) or not self.server.settings or not self.server.settings.verify_admin(session['username'], password):
+                    self.reply_json(403, {'error': 'Current administrator password is incorrect'})
+                    return
+                saved = self.server.settings.snapshot()
+                saved.pop('setup_code_hash', None)
+                created = datetime.now(timezone.utc)
+                document = {'format': 'media-wall-settings', 'backup_version': 1,
+                            'application_version': VERSION, 'created_at': created.isoformat(),
+                            'settings': saved}
+                filename = 'media-wall-settings-' + created.strftime('%Y%m%d-%H%M%S') + '.json'
+                self.reply(200, json.dumps(document, ensure_ascii=False, indent=2).encode('utf-8'),
+                           'application/json; charset=utf-8',
+                           {'Content-Disposition': 'attachment; filename="' + filename + '"'})
                 return
             parts = url.path.strip('/').split('/')
             if url.path == '/api/operations':
@@ -710,7 +917,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 old = next((d for d in displays if d['id'] == parts[2]), None)
                 if old is None:
                     raise ValueError('Unknown display')
-            allowed = {'name', 'type', 'node', 'url', 'source_ids', 'preferred_orientation', 'modules', 'idle_weather_entity', 'weather_location_name'}
+            allowed = {'name', 'type', 'node', 'url', 'source_ids', 'preferred_orientation', 'modules', 'plants_enabled', 'weather_enabled', 'idle_weather_entity', 'weather_location_name', 'home_id', 'room_id', 'follow_room', 'target', 'clock_timezone', 'weather_timezone'}
+            from service.settings import check_fields
+            check_fields(data, allowed, 'display')
             incoming = {k: v for k, v in data.items() if k in allowed}
             if old and parts[3] == 'delete':
                 updated = [d for d in displays if d['id'] != old['id']]
@@ -718,7 +927,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 updated = [{**d, **incoming} if d['id'] == old['id'] else d for d in displays]
             else:
                 updated = [*displays, incoming]
-            candidate = self.server.settings.candidate_from_public({'displays': updated})
+            candidate = self.server.settings.candidate_from_public({'displays': [self.server.settings._public_display(d) for d in updated]})
             selected = next((d for d in candidate['displays'] if old and d['id'] == old['id']), None) if old else candidate['displays'][-1]
             panel_change = (old or selected)['type'] == 'esp32' and candidate != previous
             if selected and selected['type'] == 'esp32' and (not old or selected['url'] != old['url']):
@@ -769,10 +978,14 @@ def start_preview(port=8080, host='0.0.0.0', displays=(), settings=None, live_st
             server.timing_log.close()
         server.server_close = close_with_log
     server.settings = settings
+    server.channel_logos = ChannelLogos(settings.root if settings else Path(__file__).parent.parent / '.local/preview')
     server.auth_required = settings is not None
     server.sessions = SessionManager(data_root=settings.root if settings else None,
                                      admin=(lambda: settings.snapshot().get('admin')) if settings else None)
     server.live_state = live_state or LiveState()
+    server.onboarding_preview_state = LiveState()
+    server.onboarding_preview_lock = threading.Lock()
+    server.playback_probe = PlaybackProbe()
     if timing_log is None:
         server.live_state.operations.sink = lambda record: server.timing_log.append(record, origin=record.get('origin', 'service'))
     timing_stop = threading.Event()

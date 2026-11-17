@@ -73,8 +73,8 @@ class AdminClient:
     def apply(self, patch):
         if not isinstance(patch, dict):
             raise AdminAPIError('Settings input must be a JSON object')
-        if not patch or not set(patch) <= {'connections', 'sources', 'source', 'source_id', 'display', 'displays', 'weather'}:
-            raise AdminAPIError('Apply accepts connections, sources, source/source_id, display, displays, or weather')
+        if not patch or not set(patch) <= {'connections', 'sources', 'source', 'source_id', 'display', 'displays', 'weather', 'service', 'plants', 'display_menu'}:
+            raise AdminAPIError('Apply accepts connections, sources, source/source_id, display, displays, weather, service, plants, or display_menu')
         return self.request('POST', '/api/settings', patch)
 
     def upsert_source(self, source):

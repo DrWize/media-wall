@@ -1,0 +1,4 @@
+# Fresh installations configure connections through the web setup UI.
+# Leave legacy credential variables unset; placeholder values are imported.
+# Enable only behind an HTTPS reverse proxy.
+# MEDIA_WALL_SECURE_COOKIE=1

@@ -86,10 +86,10 @@ class ServiceTests(unittest.TestCase):
     def test_metadata_boxes_fit_both_orientations_without_overlapping_menu(self):
         for width, height in ((480, 800), (800, 480)):
             objects = {x['id']: x for x in service.make_pages(width, height, watercan=True) if x['page'] == 1}
-            ids = (10, 11, 15, 16, 17)
+            ids = (10, 11, 17)
             for previous, current in zip(ids, ids[1:]):
                 self.assertLessEqual(objects[previous]['y'] + objects[previous]['h'], objects[current]['y'])
-            self.assertTrue(all(objects[i]['x'] >= objects[9]['x'] + objects[9]['w'] for i in (10,11,15,16,17)))
+            self.assertTrue(all(objects[i]['x'] >= objects[7]['x'] + objects[7]['w'] for i in ids))
             for object_id in ids:
                 item = objects[object_id]
                 self.assertLessEqual(item['x'] + item['w'], width)

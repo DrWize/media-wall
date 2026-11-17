@@ -1,73 +1,75 @@
-# Media Wall
+# Media Wall Platform
 
-A full-screen media, Plants and weather display for ESP32 openHASP panels, Web browsers, iPad and the Windows display widget. Home Assistant supplies media and weather; Docker keeps credentials and cached data server-side.
+Media-first displays for browsers, tablets and optional Windows/ESP32 clients, powered by Home Assistant. The engine runs separately from Home Assistant, on its own VM or in Docker. Provider credentials and artwork matching stay on the backend.
 
-## Install the service
+Current source version: **1.2.0**. Docker generates an immutable build timestamp; the admin footer shows the version and build date in Europe/Stockholm time. A rebuild gets its own build date.
 
-You need access to this private repository, Git, Docker with Compose, Home Assistant and an MQTT broker for ESP32 panels.
+## What is included
 
-```powershell
+- English account creation and four permanent tabs: **Base setup**, **Connections**, **Homes & rooms**, and **Displays**. Advanced settings remain available.
+- One Home Assistant connection, multiple organizational homes/rooms, guided player discovery and playback confirmation, and independent display assignments.
+- Shared media rendering, optional TMDB/Plex enrichment and JPG channel/app logo fallback. Native artwork works without those optional providers.
+- Optional Plants and Weather per display, including Home Assistant weather selection and an independent display clock timezone.
+- Display-scoped access links, server-side credentials, session authentication, CSRF protection and access revocation.
+- An initial Home Assistant companion and shared-renderer dashboard card. It is separate from the engine and is not yet published through HACS.
+
+## Start with Docker
+
+Install Git and Docker with Compose (Docker Desktop on Windows). Access to this private repository is required. Home Assistant is needed for live media; MQTT is only required for ESP32 targets. Node.js is used for development checks, not by the running service.
+
+```sh
 git clone https://github.com/DrWize/media-wall.git
 cd media-wall
-Copy-Item config/display-service.example.yaml config/display-service.yaml
-Copy-Item docker/.env.example docker/.env
+docker compose -f deploy/docker/compose.yaml up -d --build
 ```
 
-Fill in your own Home Assistant/MQTT values in `docker/.env`. Set media entities and panel URL/node in `config/display-service.yaml`. Use your panel's reachable IP or saved local DNS name; the example hostname is a placeholder.
+Open **http://127.0.0.1:8084/login**, create an administrator account, and continue through Base setup → Connections → Homes & rooms → Displays. Add a screen using Name → Room → Media → Preview and create. No setup code or copied configuration is required.
 
-```powershell
-docker compose -f docker/compose.yml --env-file docker/.env up -d --build display-service
+This command starts **preview mode**: background Home Assistant/MQTT workers are stopped. Draft previews can still read configured providers on request. For an entirely isolated trial, use synthetic data and leave real connections empty.
+
+After configuring your connections and reviewing the display targets, enable live operation:
+
+```sh
+docker compose -f deploy/docker/compose.yaml -f deploy/docker/compose.live.yaml up -d --build
 ```
 
-Open `http://localhost:8080/admin`. On first startup, get the one-time setup code from the service logs and create your administrator account:
+On Windows, `./media-wall-start.ps1` starts preview mode; `./media-wall-start.ps1 -Live` enables live operation. Running the base Compose configuration alone returns the service to preview mode.
 
-```powershell
-docker compose -f docker/compose.yml --env-file docker/.env logs display-service
+The supplied configuration binds only to this computer at `127.0.0.1:8084`. It is not directly reachable from another device or Home Assistant on another host. Remote access needs a separately reviewed deployment/network configuration. See [Docker operation](docs/docker-preview.md) and [native VM installation](docs/vm-installation.md).
+
+## Displays and optional companion
+
+Create browser/tablet displays from **Displays**, then open their display-scoped links. The Windows viewer and ESP32 assets are optional; see the [desktop guide](desktop/README.md) and [architecture](docs/architecture.md). Built Windows installers are not committed: the authenticated download is available only when an installer has been built and included in the image.
+
+The [Home Assistant companion guide](integrations/home_assistant/README.md) explains how to build its runtime package and pair a display. The package includes generated shared assets; copying the source directory alone is insufficient. HACS will distribute the companion, not the engine. Companion browser/editor acceptance and HACS publication remain pending.
+
+## Data, backups and updates
+
+Docker stores accounts, sessions, settings and cached data in `.local/docker-preview/data`, mounted at `/data`. Keep this directory private. Container recreation retains it.
+
+Before updating, stop this project's container and make a private copy of that entire directory:
+
+```sh
+docker compose -f deploy/docker/compose.yaml stop preview
 ```
 
-After initial import, Admin's persistent settings are authoritative. Do not replace existing settings with examples during an upgrade. The `docker_display-cache` volume contains credentials, settings and cached assets; keep backups local.
+After copying the stopped data to a backup location outside Git, pull the reviewed source and rebuild with the appropriate preview or live command above. Restore data only while the container is stopped. Never commit backups, credentials, sessions or runtime state. This repository does not provide an upgrade procedure for the retired `docker/compose.yml` installation.
 
-## Use a display
+## Development and verification
 
-Add or edit a screen in Admin, assign its media sources and use **Open in browser** or **Open display window**. A display link authorizes that screen without granting Admin access. On iPad, open the saved display in Safari and use **Add to Home Screen** for its app icon and full-screen view.
-
-Click or tap to reveal the left menu. **Media**, **Plants** and **Weather** appear according to the saved display configuration. **Next source** and **Auto** affect only that viewer. Controls disappear after ten seconds by default; background updates keep them hidden.
-
-Enable **Watercan** in Admin to show Plants. Set **Idle weather entity** and **Weather location name** for Weather. The existing installation uses the HA/Met.no home forecast labelled **Solna**. Without eligible media, Plants and Weather alternate every thirty seconds when both are enabled; Weather alone remains visible. Media returns when playback becomes eligible again.
-
-Read the [menu guide](docs/display-menu.md), [weather guide](docs/idle-weather.md) and [Windows widget guide](desktop/README.md) for controls and platform differences.
-
-## Develop and test
-
-Use Python 3.12 and Node.js for the checks:
+Create a project-local Python 3.14 environment and install dependencies:
 
 ```powershell
-py -3.12 -m venv .venv
+py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-service.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 Get-ChildItem tests -Filter 'test_*.js' | ForEach-Object { node $_.FullName; if ($LASTEXITCODE) { throw "Failed: $($_.Name)" } }
-docker compose -f docker/compose.yml --env-file docker/.env config --quiet
 ```
 
-For an isolated preview without panel commands:
+Optional legacy Home Assistant-reference tests require an explicitly configured `MEDIA_WALL_TEST_HA_ROOT`. Normal checks use isolated fixtures and must not depend on production services.
 
-```powershell
-.\.venv\Scripts\python.exe -m service.app --config config/display-service.example.yaml --preview-only --web-port 8081
-```
+See [verification evidence](docs/verification.md), [the roadmap](TODO.md), [onboarding](docs/onboarding.md) and [reuse provenance](docs/reuse.md). Automated checks, prior browser evidence and physical-device acceptance are recorded separately. Native VM/systemd and remaining companion UI acceptance are not claimed complete.
 
-Simulation provides sample music, movie and TV artwork. Admin preview defaults to Live; choose Simulation in its sidebar when using a preview-only instance.
+## Repository and attribution
 
-## Windows and ESP32 builds
-
-The Windows widget requires the .NET 10 SDK and WebView2. Run `scripts/Build-Desktop.ps1`; the build creates the installer locally. Build outputs are excluded from Git. See [desktop/README.md](desktop/README.md).
-
-ESP32 firmware overlays and the pinned upstream revision are included. See [firmware build instructions](docs/firmware-build.md). Menu and weather updates use native objects and SD assets and require no firmware change. Native object creation and visibility commands use batches of at most four entries.
-
-## Operations and project status
-
-- [Operations](docs/operations.md): installation, backups, upgrades and recovery.
-- [Administrator API](docs/admin-api.md): authenticated inspection and settings.
-- [Timing](docs/timing.md): what browser, broker and render measurements prove.
-- [TODO](TODO.md): implementation evidence and remaining physical acceptance.
-
-Credentials, private configurations, runtime data, captures, virtual environments and compiled packages stay local even though this GitHub repository is private. Weather icons retain their [amCharts attribution and license](service/weather_icons/LICENSE.txt). The app icon's master, generation prompt and export instructions are in [service/app_icons](service/app_icons/README.md).
+This repository now contains Media Wall Platform 1.2.0, replacing the earlier source tree while retaining Git history. It reuses the original engine and renderer; provenance is recorded in [the reuse manifest](docs/reuse-manifest.json). Retain bundled third-party licenses and attribution. A project-wide license decision and public/HACS distribution remain future work.

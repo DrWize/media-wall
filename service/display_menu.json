@@ -5,5 +5,9 @@
     {"key": "weather", "label": "Weather", "native_ids": {"1": 65, "3": 63, "4": 65}}
   ],
   "menu_timeout_seconds": 10,
-  "source_rotation_seconds": 15
+  "source_rotation_seconds": 15,
+  "watercan_display_seconds": 30,
+  "weather_display_seconds": 30,
+  "menu_interaction": "tap_info",
+  "gear_visibility": "on_tap"
 }

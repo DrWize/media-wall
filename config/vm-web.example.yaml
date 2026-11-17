@@ -1,0 +1,13 @@
+# Fresh setup: connections, players and screens are added through the web wizard.
+home_assistant:
+  url: ''
+mqtt:
+  host: ''
+  port: 1883
+poll_seconds: 3
+source_rotation_seconds: 15
+overlay_seconds: 10
+stale_data_seconds: 20
+media:
+  sources: []
+displays: []

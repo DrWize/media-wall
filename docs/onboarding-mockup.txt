@@ -1,0 +1,94 @@
+MEDIA WALL - ACCOUNT AND FOUR PERMANENT SYSTEM TABS
+
+WELCOME TO MEDIA WALL
+Create your account
+Username          [                    ]
+Password          [                    ]
+Confirm password  [                    ]
+[Create account]
+
+1 BASE SETUP
+2 Connections
+3 Homes & rooms
+4 Displays
+
+Set up your base
+Administrator: your chosen account
+Media Wall address: this server
+First home name: [My home]
+Home timezone: [Europe/Stockholm]
+Clock format: [24-hour / 12-hour]
+[Change administrator password]
+[Save and exit] [Next]
+
+1 Base setup
+2 CONNECTIONS
+3 Homes & rooms
+4 Displays
+
+Connect your media
+Home Assistant: [Server address] [Access token]
+[Connect and discover players]
+[x] Kitchen Sonos                 Available
+[x] Living room Apple TV          Available
+[x] Living room Sonos             Unavailable
+Optional: TMDB / Plex / ESP32-MQTT [Connect] [Skip]
+[Back] [Save and exit] [Next]
+
+1 Base setup
+2 Connections
+3 HOMES & ROOMS
+4 Displays
+
+Organize your devices
+Homes: [My home] [Timezone] [Add home]
+Rooms: [Kitchen] [Living room] [Add room]
+Players: [Name] [Home] [Room] [Device type]
+Unmatched devices: Unassigned
+TV audio: [TV player] -> [Speaker]
+[Confirm TV and speaker]
+[Back] [Save and exit] [Next]
+
+1 Base setup
+2 Connections
+3 Homes & rooms
+4 DISPLAYS
+
+Name -> Room -> Media -> Preview and create
+See add-screen-mockup.txt for the complete current interaction.
+
+Players on this screen
+  Apple TV4 [Remove]
+  Sonos Arc [Remove]
+[+ Add another player]
+
+Play something the way you normally would. Start your favourite show or
+some music using your usual app and device. Leave it playing, then check
+Home Assistant.
+[Check what is playing] [Choose a player manually]
+
+Is this the player you want to add?
+[Artwork] Example movie - Plex - Apple TV4 - Living room - Playing
+[Yes, add this player] [Show other players] [Check again]
+
+[Preview ->] shows the existing shared live/sample renderer.
+[Create screen] saves the explicit player selection.
+
+YOUR MEDIA DISPLAY IS READY
+Display: [Kitchen screen / Living room screen]
+[Open display] [Edit display] [Add another display] [Open dashboard]
+All four tabs stay available. Base/Connections/Homes & rooms use [Save changes].
+Edit display uses [Save display] and keeps its existing private access link.
+Optional extras: [Add weather] [Add plants]
+HA companion and Windows installer instructions reflect availability.
+
+ADD WEATHER
+Choose HA weather: [Honolulu]
+Forecast place label: [Honolulu]
+Forecast timezone: [Pacific/Honolulu]
+Display clock stays in Europe/Stockholm.
+[Save weather]
+
+ADD PLANTS
+Enable the existing plant overview when HA plant entities are available.
+[Enable plants]

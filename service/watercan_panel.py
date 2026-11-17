@@ -1,4 +1,5 @@
 """Native page-3 plant rows and SD thumbnails, isolated from media storage."""
+from service.settings import display_feature_enabled
 import hashlib
 import json
 import re
@@ -78,6 +79,9 @@ class WatercanPanel:
             self.owner.command(display, 'page', 3)
 
     def begin(self, display):
+        # A panel reset can reload blank saved rows while this controller still
+        # has their old values cached. Re-send every row on each page visit.
+        self.values.pop(display['name'], None)
         operation = self.owner.live_state.operations.page('panel', display.get('id', display['name']), display['name'], 'panel')
         self.view(display)['operation'] = operation
         self.view(display)['cache'] = {}
@@ -85,7 +89,7 @@ class WatercanPanel:
         self.owner.command(display, 'render_begin', json.dumps({'id': operation}))
 
     def event(self, display, topic):
-        if 'watercan' not in display.get('modules', []):
+        if not display_feature_enabled(display, 'plants'):
             return False
         event = topic.rsplit('/', 1)[-1]
         view = self.view(display)
@@ -106,7 +110,7 @@ class WatercanPanel:
         elif event in ('p3b61', 'p3b62'):
             view['page'] = max(0, view['page'] + (-1 if event == 'p3b61' else 1))
             self.begin(display)
-            self.owner.show_overlay(display, True, page=3)
+            self.owner.show_overlay(display, True, page=3, mode='controls')
         elif event == 'p3b64':
             self.owner.show_overlay(display, True, page=2)
             return True
@@ -189,8 +193,10 @@ class WatercanPanel:
                 updates.append(changed)
         if updates:
             with measure('plants.panel_commands', operation_id=view.get('operation'), display=name, objects=len(updates)):
-                for index in range(0, len(updates), 8):
-                    self.owner.command(display, 'json', json.dumps(updates[index:index+8], ensure_ascii=False))
+                # Match layout/weather batches: eight row updates can exceed
+                # openHASP's JSON capacity and leave the entire batch unapplied.
+                for index in range(0, len(updates), 4):
+                    self.owner.command(display, 'json', json.dumps(updates[index:index+4], ensure_ascii=False))
             for item in desired:
                 cache[item['id']] = item
         if not storage_error:

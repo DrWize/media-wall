@@ -24,3 +24,16 @@ service/downloads/*.exe
 *.bin
 *.elf
 *.map
+
+# Independent project build/test and private integration state.
+**/bin/
+**/obj/
+desktop/artifacts/
+.pytest_cache/
+.coverage
+htmlcov/
+*.zip
+*.tar.gz
+
+# Build metadata is generated inside the Docker image.
+service/build-info.json

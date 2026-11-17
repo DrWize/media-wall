@@ -1,0 +1,141 @@
+MEDIA WALL - ADD A SCREEN
+Approved design, updated 2026-10-12: one player list and guided playback
+confirmation. Implemented locally; evidence is in verification.md.
+All playback examples are illustrative, not live household information.
+
+Permanent tabs: [Base setup] [Connections] [Homes & rooms] [Displays]
+Name -> Room -> Media -> Preview and create
+
+1. NAME
+--------------------------------------------------------------------
+What would you like to call this screen?
+Screen name [Living room wall                                     ]
+[Cancel]                                                   [Next ->]
+--------------------------------------------------------------------
+A name is required. Back/autosave/reload retain the draft.
+
+2. ROOM
+--------------------------------------------------------------------
+Where will this screen be?
+Home [My home v]    Room [Living room v]    [+ Create room]
+[<- Back]                                                  [Next ->]
+--------------------------------------------------------------------
+Home/room are required. One home is preselected. Inline room creation
+reuses existing names and supports cancellation without duplicate rooms.
+
+3. MEDIA
+--------------------------------------------------------------------
+Players on this screen
+  Apple TV4                                                [Remove]
+  Sonos Arc                                                [Remove]
+
+This screen follows these players across shows, music and apps.
+Your selections stay saved when playback stops.
+[+ Add another player]
+
+ADD A PLAYER
+Play something the way you normally would. Start your favourite show
+or some music using your usual app and device. Leave it playing, then
+check Home Assistant.
+
+[Check what is playing] [Choose a player manually]
+[<- Back]                                               [Preview ->]
+--------------------------------------------------------------------
+The guidance is visible initially when no players are selected. Adding a
+player returns to the list; Add another player reveals the guidance again.
+The Media step requires at least one player and has no Video/Music choice.
+
+GUIDED CONFIRMATION
+--------------------------------------------------------------------
+Is this the player you want to add?
+Confirm the player reporting your show or music. This adds the player,
+so your screen follows its playback when you change shows, music or apps.
+
+[Search by name, room, app or title                               ]
+[Check again]                               Checked just now
+
+PLAYERS WITH MEDIA - ALL ROOMS
+  [Artwork] Apple TV4 - Living room
+            Playing - Plex - Example movie
+            [Yes, add this player] [> Device details]
+
+  [Artwork] Kitchen speaker - Kitchen
+            Playing - Spotify - Example song / artist
+            [Yes, add this player] [> Device details]
+
+[Show other players] [Done]
+--------------------------------------------------------------------
+Checks read the existing HA connection once. All discovered rooms are
+included, and every playing/paused/buffering player has its own card with
+its exact state. Nothing is selected automatically; existing selections
+show Added. Friendly names are primary, with entity/type in Device details.
+Do not guess that similar names refer to the same physical device.
+
+No media: Nothing is playing right now. Start playback and check again,
+or choose a player manually. Failed checks clear checked output, show an
+English error and retry, and preserve existing selections. Missing artwork
+leaves text information usable. Checks never start or control playback.
+
+MANUAL SELECTION
+--------------------------------------------------------------------
+Choose a player manually
+Choose any discovered player, including players that are idle or
+unavailable.
+[Search by name, room, app or title                               ]
+[Check again]
+
+Without a scan: All discovered players, labelled Not checked.
+After a scan:
+  Players with media - all rooms
+  Other available players
+  Offline or unavailable players
+
+Each player: [Add this player] or [Added], plus [> Device details].
+[Done]
+--------------------------------------------------------------------
+Manual selection works during an outage or before any scan. Globally
+excluded players explain how to include them in Connections; they cannot
+be added here. Refresh/search retain explicit selections. Old titles or
+artwork on idle/off players never imply a stream. Late responses cannot
+reopen a dismissed picker or overwrite a newer check.
+
+4. PREVIEW AND CREATE
+--------------------------------------------------------------------
+Living room wall - Living room
+Players: Apple TV4, Sonos Arc
+Open this screen on [Browser / tablet v]
+
+[Shared media display preview]
+[Refresh live preview] [Use sample media]
+[> Screen settings]
+[<- Back]                                            [Create screen]
+--------------------------------------------------------------------
+Browser/tablet is the default. Keep current HA, Windows and ESP32 targets
+with their real requirements. Live preview reads selected players through
+the existing shared engine/renderer; samples are clearly labelled.
+Screen settings retain independent clock timezone and opt-in follow-room.
+
+YOUR SCREEN IS READY
+--------------------------------------------------------------------
+Living room wall - Living room - 2 players
+[Open screen] [Edit screen] [Add another screen]
+Optional extras: [Add weather] [Add plants]
+--------------------------------------------------------------------
+
+COMPATIBILITY
+One UI list uses source_ids. Internal media_selections remains compatible:
+new Sonos players use music; other existing kinds use video. This metadata
+does not change engine playback types. Legacy entries in both categories
+appear once; removing a player removes it from both categories.
+
+Preserve existing screen identity, access link, modules, settings and
+TV/speaker associations. Room membership does not automatically add players
+unless follow-room was explicitly chosen. Existing multiple-media rotation
+and idle behavior stay in the shared engine. No new API or provider logic.
+
+VERIFICATION
+Cover explicit confirmation, separate sequential TV/music additions,
+multiple/cross-room streams, duplicate prevention, manual idle/unavailable
+selection, excluded players, search/refresh, empty/failed checks, late
+responses, reload/edit preservation and shared preview rendering.
+Production playback and physical-screen acceptance remain separate.

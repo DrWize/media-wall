@@ -21,6 +21,12 @@ def patch(relative,before,after):
     path.write_text(text.replace(before,after,1),encoding='utf-8')
 for path in (ROOT/'firmware/sd').iterdir():
     shutil.copyfile(path,source/'src'/path.name)
+patch('src/hasp/hasp_event.cpp',
+      'void generic_event_handler(lv_obj_t* obj, lv_event_t event)',
+      '#include "edge_touch.h"\n\nvoid generic_event_handler(lv_obj_t* obj, lv_event_t event)')
+patch('src/hasp/hasp_event.cpp',
+      '    log_event("generic", event);',
+      '    if(!edgeTouchAllowed(obj, event)) return;\n    log_event("generic", event);')
 patch('src/main.cpp','    guiSetup();','    guiSetup();\n#if HASP_USE_SDCARD > 0\n    posterSdSetup();\n#endif')
 patch('src/main.cpp','#include "hasp_oobe.h"','#include "hasp_oobe.h"\n#include "poster_sd.h"')
 patch('src/sys/svc/hasp_http.cpp','void httpSetup()','#include "poster_sd_http.inc"\n\nvoid httpSetup()')

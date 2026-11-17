@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import json
 import tempfile
 import unittest
@@ -96,8 +97,8 @@ class PresentationTests(unittest.TestCase):
 
 class WeatherAccessTests(unittest.TestCase):
     def setUp(self):
-        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.settings=SettingsStore(temp.name)
-        self.settings.create_admin(self.settings.setup_code_for_startup(),'admin','long-password-test')
+        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.settings=legacy_store(temp.name)
+        self.settings.create_admin('admin','long-password-test')
         self.settings.update_from_public({'displays':[{'id':'weatherweb','type':'web','name':'Web','source_ids':None,'idle_weather_entity':'weather.home','weather_location_name':'Solna'}]})
         self.live=LiveState();self.live.weather.put('weather.home',normalize({'state':'sunny','attributes':{'temperature':0,'latitude':59,'token':'private'}},[]))
         self.server=start_preview(port=0,host='127.0.0.1',settings=self.settings,live_state=self.live);self.addCleanup(self.server.server_close);self.addCleanup(self.server.shutdown)
@@ -120,7 +121,7 @@ class WeatherAccessTests(unittest.TestCase):
         admin.apply({'weather':{'language':'en','clock_format':'12h'}})
         result=admin.request('POST','/api/displays/weatherweb/update',{'weather_location_name':'Solna test','idle_weather_entity':'weather.new'})
         self.assertEqual(result['display']['weather_location_name'],'Solna test');self.assertEqual(result['display']['idle_weather_entity'],'weather.new')
-        self.assertEqual(SettingsStore(self.settings.root).public()['weather'],{'language':'en','clock_format':'12h'})
+        self.assertEqual(legacy_store(self.settings.root).public()['weather'],{'language':'en','clock_format':'12h'})
         result=json.loads(self.get('/api/wall/weatherweb/weather',self.cookie));self.assertEqual(result['settings']['language'],'en')
         for value in ({'language':'xx'},{'clock_format':'12'},{'coordinates':'private'}):
             with self.assertRaises(ValueError):self.settings.update_from_public({'weather':value})

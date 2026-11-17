@@ -1,4 +1,5 @@
 """Read-only, independently cached Home Assistant weather sections."""
+from service.settings import display_feature_enabled
 import copy
 import math
 import threading
@@ -62,7 +63,7 @@ def normalize(state, forecast):
               'wind_speed_unit': 'm/s', 'precipitation_unit': 'mm',
               'attribution': str(attrs.get('attribution', ''))[:250], 'friendly_name': str(attrs.get('friendly_name', 'Home'))[:60],
               'source_updated_at': timestamp(state.get('last_reported') or state.get('last_updated')),
-              'forecast': forecast_rows(forecast, attrs)}
+              'forecast': forecast_rows(forecast, attrs), 'timezone': attrs.get('time_zone') or attrs.get('timezone')}
     for key in ('temperature', 'apparent_temperature', 'dew_point'):
         result[key] = celsius(attrs.get(key), attrs.get('temperature_unit'))
     for key in ('humidity', 'wind_bearing', 'uv_index', 'pressure'):
@@ -131,7 +132,7 @@ class WeatherWorker:
     def poll(self):
         settings = self.store.snapshot()
         ha = settings['connections']['home_assistant']
-        entities = {d['idle_weather_entity'] for d in settings['displays'] if d.get('idle_weather_entity')}
+        entities = {d['idle_weather_entity'] for d in settings['displays'] if display_feature_enabled(d, 'weather')}
         connection = (ha['url'], ha['token'])
         if connection != self.connection:
             self.due.clear(); self.connection = connection
@@ -141,6 +142,9 @@ class WeatherWorker:
             for section in ('current', 'hourly', 'daily'):
                 if self.stop.is_set():
                     return
+                if not any(display_feature_enabled(d, 'weather') and d.get('idle_weather_entity') == entity
+                           for d in self.store.snapshot()['displays']):
+                    break
                 key = (entity, section)
                 if self.clock() < self.due.get(key, float('-inf')):
                     continue
@@ -164,6 +168,7 @@ class WeatherWorker:
                 except (requests.RequestException, ValueError, KeyError, TypeError):
                     self.state.failed(entity, section)
                     self.due[key] = self.clock()+self.RETRY
+        entities = {d['idle_weather_entity'] for d in self.store.snapshot()['displays'] if display_feature_enabled(d, 'weather')}
         if entities and not self.stop.is_set() and self.clock() >= self.due.get(('sun', 'current'), float('-inf')):
             try:
                 response = self.session.get(base+'/api/states/sun.sun', headers=headers, timeout=(3, 5), allow_redirects=False)

@@ -7,13 +7,13 @@ let selected = null, auto = true, hideTimer, rotationTimer, revision = 0;
 let dimensions = [480, 800], current = null, captureUrl = null;
 let csrf = '', artworkFailed = false, artworkRetry = 0, stale = false;
 let pollTimer, panelsTimer;
-let menuTimings=DisplayMenu.timings({}),controlsVisible=false,moduleView='media',plantsEnabled=false,weatherEnabled=false,idleAutomatic=false,idleDeadline=0;
+let menuTimings=DisplayMenu.timings({}),controlsVisible=false,menuOpen=false,moduleView='media',plantsEnabled=false,weatherEnabled=false,idleAutomatic=false,idleDeadline=0,idleStarted=0,manualPage=false;
 const weatherUI=typeof WeatherUI==='undefined'?null:WeatherUI.create(el('weather-view'));
 const plantUI=typeof WatercanUI==='undefined'?null:WatercanUI.create(el('watercan-plants'),el('watercan-status'),'/api/watercan/thumbnail');
 let plantsInflight=false;
 function paintControls(){
-  el('overlay').hidden=!controlsVisible;
-  document.querySelector('#overlay .metadata').hidden=moduleView!=='media'||!selected;
+  DisplayMenu.paintOverlay(el,controlsVisible,menuOpen,moduleView,document.querySelector('#overlay .metadata'),menuTimings);
+  if(!selected)document.querySelector('#overlay .metadata').hidden=true;
   el('next').hidden=el('auto').hidden=moduleView!=='media';
   DisplayMenu.paint(el,moduleView,plantsEnabled,weatherEnabled);
 }
@@ -25,17 +25,24 @@ async function updatePlants(){
   catch(error){el('watercan-status').textContent=error.message;}
   finally{plantsInflight=false;}
 }
-function selectModule(view,interacted=true){
+function selectModule(view,interacted=true,manual=interacted){
   moduleView=view;
+  manualPage=manual&&view!=='media';
   el('watercan-view').hidden=view!=='watercan';el('weather-view').hidden=view!=='weather';
   el('artwork').hidden=view!=='media';el('idle').style.display=view==='media'?'':'none';
-  idleDeadline=Date.now()+30000;
+  idleStarted=Date.now();idleDeadline=idleStarted+(menuTimings[view+'_display_seconds']||30)*1000;
   if(view==='watercan')updatePlants();if(view==='weather')weatherUI?.update(weatherUrl(),true);
-  if(interacted)reveal();else paintControls();
+  if(interacted)reveal('info');else paintControls();
 }
 for(const view of ['media','watercan','weather'])el('module-'+view).onclick=()=>selectModule(view==='media'&&!selected?(plantsEnabled?'watercan':weatherEnabled?'weather':'media'):view);
-el('watercan-view').onclick=el('weather-view').onclick=()=>reveal();
-if(document.fullscreenEnabled){el('fullscreen').hidden=false;el('fullscreen').onclick=async()=>{reveal();try{if(document.fullscreenElement)await document.exitFullscreen();else await el('screen').requestFullscreen();}catch{el('status').textContent='Full screen unavailable';}};}
+function navigatePage(direction){
+  const target=DisplayMenu.neighbour(moduleView,direction,DisplayMenu.pages(!!selected,plantsEnabled,weatherEnabled));
+  if(!target){reveal('info');return;}
+  controlsVisible=false;menuOpen=false;clearTimeout(hideTimer);selectModule(target,false,true);
+}
+const contentTap=DisplayMenu.contentTap(el('screen'),{blocked:()=>menuOpen,navigate:navigatePage,information:()=>reveal('info')});
+el('watercan-view').onclick=el('weather-view').onclick=el('idle').onclick=contentTap;
+if(document.fullscreenEnabled){el('fullscreen').hidden=false;el('fullscreen').onclick=async()=>{touchControls();try{if(document.fullscreenElement)await document.exitFullscreen();else await el('screen').requestFullscreen();}catch{el('status').textContent='Full screen unavailable';}};}
 
 try { el('mode').value = localStorage.getItem('media-wall-mode') === 'panel' ? 'panel' : 'browser'; } catch {}
 const browserView = () => el('mode').value === 'browser';
@@ -74,11 +81,17 @@ function showSize() {
   const state = current?.state === 'paused' ? ' · Paused' : '';
   el('status').textContent = `${width} × ${height} · ${browserView() ? 'Browser view' : 'Panel preview'} · ${source}${state}${stale ? ' · Data stale, reconnecting' : ''}`;
 }
-function reveal() {
-  controlsVisible=true;paintControls();
+function reveal(mode='tap') {
+  controlsVisible=true;menuOpen=mode==='controls'||((typeof mode!=='string'||mode==='tap')&&menuTimings.menu_interaction==='tap_menu');paintControls();
   clearTimeout(hideTimer);
-  hideTimer=setTimeout(()=>{controlsVisible=false;paintControls();},menuTimings.menu_timeout_seconds*1000);
+  hideTimer=setTimeout(()=>{controlsVisible=false;menuOpen=false;paintControls();},menuTimings.menu_timeout_seconds*1000);
 }
+function touchControls(){reveal(menuOpen?'controls':'info');}
+if(el('screen-gear'))el('screen-gear').onclick=event=>{event.stopPropagation();reveal('controls');el('menu-close')?.focus?.();};
+for(const id of ['menu-close','menu-dismiss'])if(el(id))el(id).onclick=event=>{event.stopPropagation();reveal('info');el('screen-gear')?.focus?.();};
+document.addEventListener?.('keydown',event=>{if(event.key==='Escape'&&menuOpen){event.stopPropagation();reveal('info');el('screen-gear')?.focus?.();}});
+if(el('screen-controls'))el('screen-controls').onclick=event=>{event.stopPropagation();touchControls();};
+document.querySelector('#overlay .metadata').onclick=()=>reveal('info');
 function schedule() {
   if (auto && !rotationTimer) rotationTimer = setTimeout(() => { rotationTimer = null; update(true, false); }, menuTimings.source_rotation_seconds*1000);
 }
@@ -101,6 +114,7 @@ async function update(next = false, showMenu = true) {
     if (request !== revision) return;
     if(data.kind==='live')for(const source of data.sources)globalThis.PageTimings?.observe(source.timing_operation);
     menuTimings=DisplayMenu.timings(data,menuTimings);
+    idleDeadline=idleStarted+(menuTimings[moduleView+'_display_seconds']||30)*1000;
     selected = data.selected?.id || null;
     el('source').replaceChildren(...data.sources.map(s => new Option(s.label, s.id)));
     el('source').disabled = !selected;
@@ -110,11 +124,12 @@ async function update(next = false, showMenu = true) {
     current = data.selected;
     plantsEnabled=data.kind==='live'&&(data.modules||[]).includes('watercan');weatherEnabled=data.kind==='live'&&!!data.weather_enabled;
     if(selected&&idleAutomatic){idleAutomatic=false;selectModule('media',false);controlsVisible=false;}
+    else if(selected&&manualPage&&Date.now()>=idleDeadline&&!menuOpen){selectModule('media',false);controlsVisible=false;}
     else if(!selected&&!data.stale&&(plantsEnabled||weatherEnabled)){
-      if(!idleAutomatic){idleAutomatic=true;selectModule(plantsEnabled?'watercan':'weather',false);}
+      if(!idleAutomatic){idleAutomatic=true;if(!manualPage)selectModule(plantsEnabled?'watercan':'weather',false);}
       else if(plantsEnabled&&weatherEnabled&&Date.now()>=idleDeadline&&!controlsVisible)selectModule(moduleView==='weather'?'watercan':'weather',false);
     }
-    if((moduleView==='weather'&&!weatherEnabled)||(moduleView==='watercan'&&!plantsEnabled))selectModule('media',false);
+    if((moduleView==='weather'&&!weatherEnabled)||(moduleView==='watercan'&&!plantsEnabled))selectModule(selected?'media':plantsEnabled?'watercan':weatherEnabled?'weather':'media',false);
     if(moduleView==='weather'){weatherUI?.update(weatherUrl());weatherUI?.paint();}
     if(moduleView==='watercan'){updatePlants();plantUI?.paint();}
     paintControls();
@@ -131,6 +146,7 @@ async function update(next = false, showMenu = true) {
         data.selected.episode_title, data.selected.year, data.selected.genre].filter(Boolean);
       el('subtitle').textContent = facts.join(' · ') || data.selected.subtitle || '';
       el('label').textContent = data.selected.label || '';
+      if(el('media-status'))el('media-status').textContent=DisplayMenu.progress(data.selected,stale);
     }
     if(movieRun)globalThis.PageTimings?.ready(movieRun,[el('image')],stale);
     showSize();
@@ -140,14 +156,14 @@ async function update(next = false, showMenu = true) {
   } finally { if (request === revision) { schedule(); poll(); } }
 }
 el('preview-display').onchange=()=>{try{localStorage.setItem('media-wall-preview-display',el('preview-display').value);}catch{}el('display-notice').textContent='';selected=null;current=null;idleAutomatic=false;selectModule('media',false);clearTimeout(rotationTimer);rotationTimer=null;update(false,false);};
-el('artwork').onclick = reveal;
-el('next').onclick = () => {reveal();clearTimeout(rotationTimer);rotationTimer=null;update(true,false);};
+el('artwork').onclick = contentTap;
+el('next').onclick = () => {touchControls();clearTimeout(rotationTimer);rotationTimer=null;update(true,false);};
 el('auto').onclick = () => {
   auto = !auto;
   clearTimeout(rotationTimer); rotationTimer = null;
   el('auto').textContent = `Auto: ${auto ? 'on' : 'off'}`;
   el('auto').setAttribute('aria-pressed', String(auto));
-  reveal(); schedule();
+  touchControls(); schedule();
 };
 el('source').onchange = () => { selected = el('source').value; update(); };
 el('scenario').onchange = () => update();

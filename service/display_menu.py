@@ -8,7 +8,11 @@ SPEC = json.loads(Path(__file__).with_name('display_menu.json').read_text(encodi
 def timings(config=None):
     config = config or {}
     return {'menu_timeout_seconds': config.get('overlay_seconds', SPEC['menu_timeout_seconds']),
-            'source_rotation_seconds': config.get('source_rotation_seconds', SPEC['source_rotation_seconds'])}
+            'source_rotation_seconds': config.get('source_rotation_seconds', SPEC['source_rotation_seconds']),
+            'watercan_display_seconds': config.get('watercan_display_seconds', SPEC['watercan_display_seconds']),
+            'weather_display_seconds': config.get('weather_display_seconds', SPEC['weather_display_seconds']),
+            'menu_interaction': config.get('display_menu', {}).get('interaction', 'tap_info'),
+            'gear_visibility': config.get('display_menu', {}).get('gear_visibility', 'on_tap')}
 
 
 def native_tabs(page, watercan=False, weather=False):

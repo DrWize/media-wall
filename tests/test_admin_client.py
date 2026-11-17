@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import contextlib
 import io
 import json
@@ -17,8 +18,8 @@ from service.web import start_preview
 class AdminClientTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
-        self.store = SettingsStore(self.directory.name)
-        self.store.create_admin(self.store.new_setup_code(), 'api-user', 'private-test-password')
+        self.store = legacy_store(self.directory.name)
+        self.store.create_admin('api-user', 'private-test-password')
         self.server = start_preview(0, '127.0.0.1', settings=self.store)
         self.url = f'http://127.0.0.1:{self.server.server_port}'
         self.client = AdminClient(self.url)
@@ -133,7 +134,7 @@ class AdminClientTests(unittest.TestCase):
         code, output, error = self.run_cli('apply', invalid)
         self.assertEqual(code, 1)
         self.assertEqual(output, '')
-        self.assertIn('At least one media source', error)
+        self.assertIn('at least one media source', error)
         self.assertEqual(self.store.snapshot(), stable)
         with patch.object(self.client.session, 'request', side_effect=requests.ConnectionError('private-test-password')):
             with self.assertRaises(AdminAPIError) as caught:

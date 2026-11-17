@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import copy
 import tempfile
 import unittest
@@ -38,19 +39,20 @@ class DisplayTests(unittest.TestCase):
 
     def test_crud_migration_and_assignment_validation(self):
         with tempfile.TemporaryDirectory() as root:
-            store=SettingsStore(root)
+            store=legacy_store(root)
             original=store.public()['display']
             self.assertIsNone(original['source_ids'])
             second={**copy.deepcopy(original), 'id':'bedroom-display', 'name':'Bedroom', 'node':'bedroom', 'url':'http://192.168.1.51', 'source_ids':[store.public()['sources'][0]['id']]}
             store.update_from_public({'displays':[original,second]})
             self.assertEqual(store.public()['display'],original)
-            self.assertEqual(SettingsStore(root).public()['displays'][1],second)
+            self.assertEqual(legacy_store(root).public()['displays'][1],second)
             stable=store.snapshot()
             for changes in ({'source_ids':[]},{'source_ids':['missing']},{'source_ids':[second['source_ids'][0]]*2}, {'node':original['node']},{'name':original['name']},{'url':original['url']}):
                 with self.assertRaises(ValueError):
                     store.update_from_public({'displays':[original,{**second,**changes}]})
                 self.assertEqual(store.snapshot(),stable)
-            with self.assertRaises(ValueError):store.update_from_public({'displays':[]})
+            store.update_from_public({'displays':[]})
+            self.assertEqual(store.public()['displays'], [])
             store.update_from_public({'displays':[original]})
             self.assertEqual(store.public()['displays'],[original])
 
@@ -113,13 +115,13 @@ class DisplayTests(unittest.TestCase):
 
     def test_orientation_preference_and_panel_shortcut_persist(self):
         with tempfile.TemporaryDirectory() as root:
-            store = SettingsStore(root)
+            store = legacy_store(root)
             display = store.public()['display']
             self.assertNotIn('preferred_orientation', display)
             store.update_from_public({'displays': [{**display, 'preferred_orientation': 'landscape'}]})
-            self.assertEqual(SettingsStore(root).public()['display']['preferred_orientation'], 'landscape')
+            self.assertEqual(legacy_store(root).public()['display']['preferred_orientation'], 'landscape')
             store.remember_panel_orientation(display['id'], 'portrait')
-            self.assertEqual(SettingsStore(root).public()['display']['preferred_orientation'], 'portrait')
+            self.assertEqual(legacy_store(root).public()['display']['preferred_orientation'], 'portrait')
             with self.assertRaises(ValueError):
                 store.update_from_public({'displays': [{**display, 'preferred_orientation': 'sideways'}]})
             with self.assertRaises(ValueError):
@@ -127,7 +129,7 @@ class DisplayTests(unittest.TestCase):
 
     def test_all_four_orientations_persist_and_resolve_panel_readback(self):
         with tempfile.TemporaryDirectory() as root:
-            store = SettingsStore(root)
+            store = legacy_store(root)
             display = store.public()['display']
             worker = DisplayService.__new__(DisplayService)
             worker.session = Mock()
@@ -136,7 +138,7 @@ class DisplayTests(unittest.TestCase):
                 ('landscape_inverted', 2, (800, 480)), ('portrait_inverted', 3, (480, 800))):
                 with self.subTest(name=name):
                     store.update_from_public({'display': {'preferred_orientation': name}})
-                    saved = SettingsStore(root).public()['display']
+                    saved = legacy_store(root).public()['display']
                     self.assertEqual(saved['preferred_orientation'], name)
                     profile = saved['orientations'][name]
                     self.assertEqual((profile['width'], profile['height']), size)
@@ -144,7 +146,7 @@ class DisplayTests(unittest.TestCase):
                     worker.session.get.return_value.json.return_value = {'rotate': rotate}
                     self.assertEqual(worker.active_profile(saved), (name, profile))
                     store.remember_panel_orientation(display['id'], name)
-                    self.assertEqual(SettingsStore(root).public()['display']['preferred_orientation'], name)
+                    self.assertEqual(legacy_store(root).public()['display']['preferred_orientation'], name)
 
     def test_orientation_controls_fit_and_do_not_overlap(self):
         from service.app import make_pages

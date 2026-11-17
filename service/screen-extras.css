@@ -1,0 +1,7 @@
+.screen-extra{border:1px solid #34445b;border-radius:8px;padding:14px;margin:12px 0}
+.screen-extra-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.screen-extra-heading h3{margin:0}.screen-extra-heading span{font-size:13px;color:#a7b8ca}
+.screen-extra p{font-size:13px;color:#a7b8ca}.screen-extra-actions{display:flex;flex-wrap:wrap;gap:8px}
+.screen-extra-config{padding:14px;border:1px solid #34445b;border-radius:8px}
+.screen-extra-config label{display:block}.screen-extra-config input,.screen-extra-config select{width:100%}
+.screen-extra-status{font-size:13px;min-height:20px;color:#edc181}

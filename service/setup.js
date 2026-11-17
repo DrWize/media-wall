@@ -1,0 +1,170 @@
+'use strict';
+const $=id=>document.getElementById(id);
+let model,csrf='',busy=false,paused=false,saveTimer,saveChain=Promise.resolve(),plexTimer,selectedDisplayId;
+const tabs=['base','connections','organize','displays'];
+const picker=window.MediaWallDevicePicker,pickerStates={connections:{},organize:{}};
+let savedExtras;
+let populateRoom='',activePicker,screenSetup,previewRenderer;
+const escapeText=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const option=(value,label,selected)=>`<option value="${escapeText(value)}"${value===selected?' selected':''}>${escapeText(label)}</option>`;
+const homeOptions=selected=>model.homes.map(h=>option(h.id,h.name,selected)).join('');
+const roomOptions=(home,selected)=>option('','Unassigned',selected)+model.rooms.filter(r=>r.home_id===home).map(r=>option(r.id,r.name,selected)).join('');
+async function api(path,data){
+  const response=await fetch(path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(data)});
+  if(response.status===401){location.replace('/login');throw Error('Sign in to resume setup.');}
+  const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed. Please retry.');return result;
+}
+function connections(){
+  const result={};
+  for(const [name,fields] of Object.entries({home_assistant:['url','token'],tmdb:['token'],plex:['server_url'],mqtt:['host','port','username','password']})){
+    const values={};for(const field of fields){const input=$(`${name}-${field}`);if(input&&input.value.trim()){values[field]=field==='port'?Number(input.value):input.value.trim();}}
+    if(Object.keys(values).length)result[name]=values;
+  }return result;
+}
+function collect(){
+  const data={stage:model.stage};
+  if(paused)return data;
+  if(model.active_tab==='base'){
+    data.homes=model.homes.map((h,i)=>i?{...h}:{...h,name:$('base-home').value,timezone:$('base-zone').value});
+    data.base={clock_format:$('base-clock').value};
+  }
+  if(model.active_tab==='connections'){data.connections=connections();data.players=model.players.map(p=>({entity:p.entity,enabled:p.enabled}));}
+  if(model.active_tab==='organize'){
+    data.homes=model.homes.map(h=>({...h,name:$(`home-name-${h.id}`).value,timezone:$(`home-zone-${h.id}`).value}));
+    data.rooms=model.rooms.map(r=>({...r,name:$(`room-name-${r.id}`).value,home_id:$(`room-home-${r.id}`).value}));
+    data.players=model.players.map(p=>({entity:p.entity,enabled:p.enabled,label:p.label,kind:p.kind,home_id:p.home_id,room_id:p.room_id||''}));
+    data.associations=model.associations;
+  }
+  if(model.active_tab==='displays'&&screenSetup)Object.assign(data,screenSetup.collect());
+  return data;
+}
+function applyLocal(data){for(const key of ['homes','rooms','associations','display_draft'])if(data[key])model[key]=data[key];for(const p of data.players||[])Object.assign(model.players.find(old=>old.entity===p.entity),p);}
+function enqueueSave(data){
+  const task=saveChain.catch(()=>{}).then(()=>api('/api/onboarding',{...data,action:'save'}));saveChain=task;return task;
+}
+function savedMessage(){return model.editing_display_id?'Draft saved. Choose Save screen to apply.':model.adding_display?'Draft saved. Choose Create screen to apply.':model.completed?'Draft saved. Choose Save changes to apply.':'Progress saved.';}
+function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{const data=collect();applyLocal(data);enqueueSave(data).then(()=>{$('status').textContent=savedMessage();}).catch(showError);},600);}
+function showError(error){$('status').textContent=error.message;}
+async function run(operation){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);$('status').textContent='Working…';try{await operation();}catch(error){showError(error);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);activePicker?.refresh();$('back').disabled=model.active_tab==='base';}}
+async function saveAction(action,extra={}){
+  clearTimeout(saveTimer);const data=collect();applyLocal(data);await saveChain.catch(()=>{});
+  model=await api('/api/onboarding',{...data,action,...extra});render();$('status').textContent=action==='save'?savedMessage():action==='apply'?'Changes saved and applied.':'';
+}
+function render(){
+  activePicker=null;previewRenderer?.dispose();previewRenderer=null;screenSetup?.destroy();screenSetup=null;
+  const index=tabs.indexOf(model.active_tab);
+  for(const tab of tabs){const button=$(`tab-${tab}`),active=tab===model.active_tab;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;}
+  $('content').setAttribute('aria-labelledby',`tab-${model.active_tab}`);
+  $('step-label').textContent=model.completed?'System settings':`Part ${index+1} of 4`;$('back').disabled=index===0;
+  const ready=model.active_tab==='displays'&&model.completed&&!model.adding_display&&!model.editing_display_id;
+  $('next').textContent=model.active_tab==='displays'?(model.editing_display_id?'Save display':'Finish'):model.completed?'Save changes':'Next';$('content').setAttribute('aria-busy','false');
+  $('next').hidden=ready;$('back').hidden=ready||model.completed;$('exit').hidden=ready;
+  if(ready){renderReady();return;}
+  if(model.active_tab==='base')renderBase();else if(model.active_tab==='connections')renderConnect();else if(model.active_tab==='organize')renderOrganize();else renderDisplay();
+  if(screenSetup){$('step-label').textContent=`${model.editing_display_id?'Edit':'Add'} a screen · Step ${screenSetup.step()} of 4`;$('back').hidden=screenSetup.step()===1;$('next').textContent=screenSetup.step()===4?(model.editing_display_id?'Save screen':'Create screen'):screenSetup.step()===3?'Preview →':'Next →';}
+  $('content').querySelectorAll('input,select').forEach(input=>{if(!screenSetup&&!input.closest('#password-form,.device-picker,#channel-logos')&&!input.matches('[data-picker-context]'))input.addEventListener('input',scheduleSave);});
+}
+function mountDevices(id,mode){
+  activePicker=picker.mount($(id),{id,state:pickerStates[mode],players:()=>model.players,rooms:()=>model.rooms,homes:()=>model.homes,
+    displays:()=>model.displays,activeSourceIds:()=>model.active_source_ids,completed:()=>model.completed,
+    onEnabled:(entities,enabled)=>{applyLocal(collect());picker.setEnabled(model.players,entities,enabled);if(mode==='organize')render();scheduleSave();},
+    row:p=>{
+      const toggle=`<button type="button" data-enabled="${!p.enabled}">${p.enabled?'Exclude from Media Wall':'Include in Media Wall'}</button>`;
+      if(mode==='connections')return `<label class="device-choice"><input id="enabled-${p.source_id}" data-enabled type="checkbox" ${p.enabled?'checked':''}>Include ${escapeText(p.label)} in Media Wall</label>`;
+      if(!p.enabled)return `<div class="row"><strong>${escapeText(p.label)}</strong>${toggle}</div>`;
+      const target=model.rooms.find(r=>r.id===populateRoom),member=target?`<label class="device-choice"><input type="checkbox" data-room-member ${p.room_id===target.id?'checked':''}>Include ${escapeText(p.label)} in ${escapeText(target.name)}</label>${p.room_id&&p.room_id!==target.id?`<p class="muted">Selecting moves this player from ${escapeText(picker.roomName(p,model.rooms))} to ${escapeText(target.name)}.</p>`:''}`:'';
+      return `${member}<div class="organize-player"><label>Device name<input id="label-${p.source_id}" data-player-field="label" value="${escapeText(p.label)}"></label><label>Home<select id="home-${p.source_id}" data-player-field="home_id">${homeOptions(p.home_id)}</select></label><label>Room<select id="room-${p.source_id}" data-player-field="room_id">${roomOptions(p.home_id,p.room_id)}</select></label><label>Playback type<select id="kind-${p.source_id}" data-player-field="kind">${option('media','Media player',p.kind)}${option('sonos','Sonos / audio',p.kind)}${option('apple_tv','Apple TV / video',p.kind)}</select></label></div>${toggle}`;
+    },
+    onRowChange:(entity,input,refresh)=>{
+      const p=model.players.find(p=>p.entity===entity),field=input.dataset.playerField;
+      if(input.matches('[data-room-member]')){const room=model.rooms.find(r=>r.id===populateRoom);if(room)picker.setRoom(p,room,input.checked);}
+      else if(field){p[field]=input.value;if(field==='home_id')p.room_id='';}else return;
+      scheduleSave();if(input.tagName==='SELECT'||input.type==='checkbox')refresh();
+    }});
+  return activePicker;
+}
+function renderBase(){
+  const home=model.homes[0];
+  $('content').innerHTML=`<h1>Set up your base</h1><p>Your account is ready. Choose your home defaults, then connect your media.</p><div class="card"><h3>Administrator</h3><p>Signed in as <strong>${escapeText(model.base.username)}</strong>.</p><p class="muted">Media Wall address: ${escapeText(location.origin)}</p></div><h2>Home defaults</h2><label>First home name<input id="base-home" value="${escapeText(home.name)}"></label><div class="grid"><label>Home timezone<input id="base-zone" value="${escapeText(home.timezone)}" placeholder="Europe/Stockholm"></label><label>Clock format<select id="base-clock">${option('24h','24-hour',model.base.clock_format)}${option('12h','12-hour',model.base.clock_format)}</select></label></div><p class="muted">New displays use their home timezone. Each display can have a different clock timezone; weather locations stay independent.</p><details class="optional"><summary>Change administrator password</summary><form id="password-form"><label>Current password<input id="current-password" type="password" autocomplete="current-password" required></label><label>New password<input id="new-password" type="password" autocomplete="new-password" minlength="10" required></label><label>Confirm new password<input id="confirm-password" type="password" autocomplete="new-password" minlength="10" required></label><button type="submit">Change password</button><p class="muted">Changing your password signs out all sessions.</p></form></details>${model.completed?'<p><a href="/admin">Advanced settings, backups and service diagnostics</a></p>':''}`;
+  $('password-form').onsubmit=event=>{event.preventDefault();if($('new-password').value!==$('confirm-password').value){showError(Error('Passwords do not match.'));return;}const credentials={current_password:$('current-password').value,new_password:$('new-password').value};run(async()=>{await saveAction('save');await api('/api/auth/password',credentials);location.replace('/login');});};
+}
+function renderConnect(){
+  const c=model.connections;
+  $('content').innerHTML=`<h1>Connect your media</h1><p>Start with Home Assistant to find your players. You’ll arrange rooms and screens in the next steps.</p>
+  <div class="card"><h3>Home Assistant</h3><div class="grid"><label>Server address<input id="home_assistant-url" type="url" placeholder="http://homeassistant.local:8123" value="${escapeText(c.home_assistant.url)}"></label><label>Access token <span class="muted">${c.home_assistant.token_configured?'Configured — leave blank to keep':'Not connected'}</span><input id="home_assistant-token" type="password" autocomplete="new-password"></label></div><p class="muted">Create a long-lived access token in your Home Assistant profile.</p><button id="discover">Connect and discover players</button><span id="discovery-status" class="muted"></span></div>
+  <h2>Your devices</h2><div id="players"></div>
+  <h2>Optional connections</h2>
+  <details class="optional"><summary>TMDB <span>${c.tmdb.token_configured?'Connected':'Optional'}</span></summary><p class="muted">Add movie and series posters. Native artwork works without this.</p><label>API Read Access Token<input id="tmdb-token" type="password" autocomplete="new-password"></label><div class="row"><button data-test="tmdb">Test and save</button><button data-skip="tmdb">Skip</button></div></details>
+  <details class="optional"><summary>Plex <span>${c.plex.token_configured?'Connected':'Optional'}</span></summary><p class="muted">Add artwork and playback details from your Plex server.</p><label>Local server address<input id="plex-server_url" type="url" value="${escapeText(c.plex.server_url)}" placeholder="http://server:32400"></label><div class="row"><button id="plex-connect">Sign in with Plex</button><button data-test="plex">Test and save</button><button data-skip="plex">Skip</button></div><p id="plex-result"></p></details>
+  <details class="optional"><summary>ESP32 / MQTT <span>Only needed for ESP32 screens</span></summary><div class="grid"><label>Broker host<input id="mqtt-host" value="${escapeText(c.mqtt.host)}"></label><label>Port<input id="mqtt-port" type="number" value="${c.mqtt.port}"></label><label>Username<input id="mqtt-username" value="${escapeText(c.mqtt.username)}"></label><label>Password <span class="muted">${c.mqtt.password_configured?'Configured':''}</span><input id="mqtt-password" type="password" autocomplete="new-password"></label></div><div class="row"><button data-test="mqtt">Test and save</button><button data-skip="mqtt">Skip</button></div></details>`;
+  mountDevices('players','connections');
+  const logos=document.createElement('div');logos.id='channel-logos';$('content').append(logos);globalThis.ChannelLogoUI.mount(logos,api);
+  $('discover').onclick=()=>run(async()=>{await saveAction('save');model=await api('/api/onboarding/discover',{connections:{}});render();$('status').textContent=model.warning||`${model.players.length} players found. Select the ones you need.`;});
+  document.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>run(async()=>{await api('/api/settings/test',{target:b.dataset.test,settings:{connections:connections()}});await saveAction('save');$('status').textContent='Connection successful and saved.';}));
+  document.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>{for(const input of b.closest('details').querySelectorAll('input')){if(input.type==='password')input.value='';}b.closest('details').open=false;scheduleSave();});
+  $('plex-connect').onclick=()=>run(async()=>{await saveAction('save');const pin=await api('/api/plex/signin/start',{});$('plex-result').innerHTML=`<a href="${escapeText(pin.auth_url)}" target="_blank" rel="noopener noreferrer">Open Plex sign-in</a><p class="muted">After signing in, return here. Connection status will update automatically.</p>`;clearInterval(plexTimer);plexTimer=setInterval(async()=>{try{const result=await api('/api/plex/signin/status',{id:pin.id});if(result.connected){clearInterval(plexTimer);model=await api('/api/onboarding');render();$('status').textContent='Plex connected.';}}catch(error){clearInterval(plexTimer);showError(error);}},2500);});
+}
+function renderOrganize(){
+  $('content').innerHTML=`<h1>Organize your devices</h1><p>Keep rooms simple. These names and assignments only change Media Wall.</p><h2>Homes</h2>${model.homes.map(h=>`<div class="home-row"><input id="home-name-${h.id}" aria-label="Home name" value="${escapeText(h.name)}"><input id="home-zone-${h.id}" aria-label="Home timezone" value="${escapeText(h.timezone)}"><button data-remove-home="${h.id}" ${model.homes.length===1?'hidden':''}>Remove</button></div>`).join('')}<button id="add-home">Add home</button>
+  <h2>Rooms</h2>${model.rooms.map(r=>`<div class="room-row"><input id="room-name-${r.id}" aria-label="Room name" value="${escapeText(r.name)}"><select id="room-home-${r.id}" aria-label="Room home">${homeOptions(r.home_id)}</select><button data-remove-room="${r.id}">Remove</button></div>`).join('')}<button id="add-room">Add room</button>
+  <h2>Players</h2><label>Populate room<select id="populate-room" data-picker-context>${option('','Manage room assignments',populateRoom)}${model.rooms.map(r=>option(r.id,`${model.homes.find(h=>h.id===r.home_id)?.name||''} / ${r.name}`,populateRoom)).join('')}</select></label><p class="muted">Choose a room to add or remove its players. Exclude from Media Wall hides a device throughout the system.</p><div id="room-players"></div>
+  <h2>TV audio associations</h2><p class="muted">Confirm a TV and speaker that belong to the same setup. This prevents duplicate TV-input audio; it does not change sound routing.</p>
+  ${model.associations.map((a,i)=>model.players.some(p=>p.entity===a.tv&&p.enabled)&&model.players.some(p=>p.entity===a.speaker&&p.enabled)?`<div class="row card">${escapeText(model.players.find(p=>p.entity===a.tv)?.label)} → ${escapeText(model.players.find(p=>p.entity===a.speaker)?.label)}<button data-remove-association="${i}">Remove</button></div>`:'').join('')}
+  <div class="grid"><label>TV / video player<select id="association-tv">${model.players.filter(p=>p.enabled).map(p=>option(p.entity,p.label,'')).join('')}</select></label><label>Speaker<select id="association-speaker">${model.players.filter(p=>p.enabled).map(p=>option(p.entity,p.label,'')).join('')}</select></label></div><button id="add-association">Confirm TV and speaker</button>`;
+  let roomPicker=mountDevices('room-players','organize');
+  $('populate-room').onchange=()=>{populateRoom=$('populate-room').value;roomPicker.refresh();};
+  const edit=operation=>{applyLocal(collect());operation();render();scheduleSave();};
+  $('add-home').onclick=()=>edit(()=>model.homes.push({id:'home-'+crypto.randomUUID().slice(0,8),name:'New home',timezone:model.homes[0].timezone}));
+  $('add-room').onclick=()=>edit(()=>model.rooms.push({id:'room-'+crypto.randomUUID().slice(0,8),name:'New room',home_id:model.homes[0].id}));
+  document.querySelectorAll('[data-remove-room]').forEach(b=>b.onclick=()=>edit(()=>{model.rooms=model.rooms.filter(r=>r.id!==b.dataset.removeRoom);for(const p of model.players)if(p.room_id===b.dataset.removeRoom)p.room_id='';}));
+  document.querySelectorAll('[data-remove-home]').forEach(b=>b.onclick=()=>edit(()=>{const id=b.dataset.removeHome;model.homes=model.homes.filter(h=>h.id!==id);model.rooms=model.rooms.filter(r=>r.home_id!==id);for(const p of model.players)if(p.home_id===id){p.home_id=model.homes[0].id;p.room_id='';}}));
+  document.querySelectorAll('[data-remove-association]').forEach(b=>b.onclick=()=>edit(()=>model.associations.splice(Number(b.dataset.removeAssociation),1)));
+  $('add-association').onclick=()=>{const tv=$('association-tv').value,speaker=$('association-speaker').value;if(tv===speaker){showError(Error('Choose a different TV and speaker.'));return;}edit(()=>{model.associations=model.associations.filter(a=>a.speaker!==speaker);model.associations.push({tv,speaker});});};
+  for(const r of model.rooms)$(`room-home-${r.id}`).onchange=()=>edit(()=>{const home=model.rooms.find(room=>room.id===r.id).home_id;for(const p of model.players)if(p.room_id===r.id)p.home_id=home;});
+}
+function renderDisplay(){
+  screenSetup=window.MediaWallScreenSetup.mount($('content'),{
+    model:()=>model,api,changed:scheduleSave,error:showError,
+    cancel:()=>run(()=>saveAction('cancel_display')),
+    preview:kind=>run(async()=>{await saveAction('save');const data=await api(kind==='live'?'/api/onboarding/preview':'/api/preview?kind=simulation',kind==='live'?{}:undefined);await paintPreview(data,kind==='live'?'Live preview':'Sample preview — example media',kind);})
+  });
+}
+async function paintPreview(data,label,kind){
+  const host=$('preview');host.hidden=false;host.innerHTML=`<p class="badge">${escapeText(label)}</p><div id="preview-screen"></div>`;
+  const response=await fetch('/api/onboarding/viewer-template');if(!response.ok)throw Error('Preview files unavailable. Retry.');
+  const template=await response.text();if(!host.isConnected)return;
+  const root=$('preview-screen').attachShadow({mode:'open'});
+  root.innerHTML='<link rel="stylesheet" href="/wall.css"><link rel="stylesheet" href="/display-menu.css"><link rel="stylesheet" href="/setup-preview.css">'+template;
+  const sources=data.sources||[];let selected=data.selected||sources[0]||null;
+  previewRenderer=window.MediaWallRenderer.mount(root,{displayId:'setup',fullscreen:false,
+    fetch:async url=>{const query=new URL(url,location.href).searchParams;if(query.get('next')==='1'&&sources.length)selected=sources[(sources.findIndex(s=>s.id===selected?.id)+1)%sources.length];return {ok:true,status:200,json:async()=>({sources,selected,display:'Setup preview',modules:['media'],stale:!!data.stale})};},
+    artwork:source=>kind==='simulation'?'/api/artwork/original?kind=simulation&source='+encodeURIComponent(source.id):'/api/onboarding/artwork?source='+encodeURIComponent(source.id)
+  });
+  $('status').textContent='';
+}
+function renderReady(){
+  savedExtras?.destroy();
+  const display=model.displays.find(d=>d.id===selectedDisplayId)||model.displays.find(d=>d.id===model.last_display_id)||model.displays.at(-1);
+  $('content').innerHTML=`<h1>Your screen is ready</h1><p>Your media display is ready. Return to any system tab to make changes.</p><label>Display<select id="saved-display">${model.displays.map(d=>option(d.id,d.name,display.id)).join('')}</select></label><div class="card launch"><h3>${escapeText(display.name)}</h3><p>${escapeText(model.rooms.find(r=>r.id===display.room_id)?.name||'Unassigned')}${display.source_ids?` · ${new Set(display.source_ids).size} players`:""}</p><div id="launch-instructions"></div><div class="row"><button id="open-display" class="primary">Open screen</button><button id="edit-display">Edit screen</button></div></div><div class="row"><button id="another">Add another screen</button><a class="button" href="/admin">Open dashboard</a></div><section class="extras"><div id="saved-screen-extras"></div></section>`;
+  $('saved-display').onchange=()=>{selectedDisplayId=$('saved-display').value;renderReady();};
+  $('edit-display').onclick=()=>run(async()=>{model=await api('/api/onboarding',{action:'edit_display',stage:model.stage,display_id:display.id});render();$('status').textContent='';});
+  const target=display?.target;
+  $('launch-instructions').textContent=target==='ha'?'Install the Media Wall companion in Home Assistant, then paste this display’s private link into its setup. Add a Media Wall dashboard card and choose the paired display.':target==='windows'?'Use Open screen in a browser now. The Windows installer is available from the dashboard when installed on this server.':target==='esp32'?'Settings have been applied to your configured openHASP panel. Verify the physical screen; Open screen shows the browser view.':'Open this link on your tablet or browser. Bookmark the display on that device.';
+  $('open-display').onclick=()=>run(async()=>{const result=await api(`/api/displays/${display.id}/link`,{});$('launch-instructions').innerHTML=`<a href="${escapeText(result.path)}" target="_blank" rel="noopener">Open ${escapeText(display.name)}</a><p class="muted">To use another device, copy this private display link.</p>`;$('status').textContent='Display link ready.';});
+  $('another').onclick=()=>run(async()=>{model=await api('/api/onboarding',{action:'add_display',stage:model.stage});render();$('status').textContent='';});
+  savedExtras=window.MediaWallScreenExtras.mount($('saved-screen-extras'),{display,api,
+    commit:async patch=>{const result=await api(`/api/displays/${display.id}/update`,patch);
+      model.displays=result.displays;return result.display;}});
+
+}
+$('back').onclick=()=>run(async()=>{if(screenSetup){screenSetup.move(-1);await saveAction('save');}else await saveAction('back');});
+$('next').onclick=()=>run(async()=>{if(screenSetup&&screenSetup.step()<4){screenSetup.move(1);await saveAction('save');return;}const action=model.active_tab==='displays'?'finish':model.completed?'apply':'next';await saveAction(action);if(action==='finish'){selectedDisplayId=model.last_display_id;model.display_draft={};render();}});
+$('exit').onclick=()=>run(async()=>{await saveAction('save');paused=true;$('content').innerHTML='<h1>Setup saved</h1><p>You can close this tab. Sign in again to resume where you left off.</p><button id="resume">Continue setup</button>';document.querySelector('footer').hidden=true;$('resume').onclick=()=>{paused=false;document.querySelector('footer').hidden=false;render();};});
+$('signout').onclick=()=>run(async()=>{clearTimeout(saveTimer);await saveAction('save');await api('/api/auth/logout',{});location.replace('/login');});
+for(const tab of tabs){
+  const button=$(`tab-${tab}`);
+  button.onclick=()=>run(async()=>{clearInterval(plexTimer);await saveAction('navigate',{tab});paused=false;document.querySelector('footer').hidden=false;});
+  button.onkeydown=event=>{let index=tabs.indexOf(tab);if(['ArrowDown','ArrowRight'].includes(event.key))index=(index+1)%tabs.length;else if(['ArrowUp','ArrowLeft'].includes(event.key))index=(index+tabs.length-1)%tabs.length;else if(event.key==='Home')index=0;else if(event.key==='End')index=tabs.length-1;else return;event.preventDefault();$(`tab-${tabs[index]}`).focus();};
+}
+async function initialize(){const auth=await api('/api/auth/status');if(!auth.authenticated){location.replace('/login');return;}csrf=auth.csrf;model=await api('/api/onboarding');render();}
+initialize().catch(showError);

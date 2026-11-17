@@ -6,6 +6,16 @@ import time
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 
+def is_tv_audio(player, attributes):
+    """TV input on Sonos carries another player's sound, not separate media."""
+    if str(attributes.get('source') or '').strip().casefold() != 'tv':
+        return False
+    # Sonos TV input is not artwork-bearing playback, even without an association.
+    # Retain the older configurable rule for other legacy music-slot players.
+    return player.get('kind') == 'sonos' or (
+        player.get('_slot') == 'music' and player.get('suppress_tv_audio', True))
+
+
 def playback_card(source):
     """Show known playback metadata when no usable artwork is available."""
     canvas = Image.new('RGB', (640, 640), '#08090b')

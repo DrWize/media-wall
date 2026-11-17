@@ -10,7 +10,7 @@ STATUS_COLORS = {'ok': '#84d794', 'warning': WARNING, 'unavailable': MUTED}
 
 def style_pages(pages):
     for item in pages:
-        if item.get('page') == 4 and item.get('id') not in (9,60,63,64,65):
+        if item.get('page') == 4 and item.get('id') not in (6,7,8,9,60,63,64,65):
             continue
         if item.get('obj') == 'img':
             continue

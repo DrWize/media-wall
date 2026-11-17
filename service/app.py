@@ -8,6 +8,7 @@ from service.native_menu import menu_objects, rail_width
 from service.panel_http import PanelSession
 from service.orientation import PANEL_ORIENTATION_BUTTONS, add_inverted_profiles
 
+from service.settings import display_feature_enabled
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -16,6 +17,7 @@ import json
 import os
 import queue
 import re
+import secrets
 import threading
 import time
 import unicodedata
@@ -27,7 +29,7 @@ from PIL import Image
 import requests
 import yaml
 from service.timing import measure, elapsed, configure
-from service.media import fit_artwork, select_source, playback_position, playback_card
+from service.media import fit_artwork, select_source, playback_position, playback_card, is_tv_audio
 from service.sd_storage import SDArtworkStore, SDStorageError
 from service.providers import MetadataEnricher
 from service.settings import SettingsStore
@@ -37,6 +39,7 @@ from service.watercan import PlantWorker, make_pages as make_plant_pages
 from service.watercan_panel import WatercanPanel
 from service.weather import WeatherWorker
 from service.idle_pages import IdlePages, make_pages as make_weather_pages
+from service.menu_assets import MenuSDStore
 
 def panel_text(value):
     text = unicodedata.normalize('NFC', str(value or ''))
@@ -45,9 +48,9 @@ def panel_text(value):
 
 
 def make_pages(width, height, watercan=False, weather=False):
-    overlay_top = max(18, height - 405)
-    title_height = 62 if height < 600 else 78
-    overlay_x = rail_width(width)+12
+    overlay_top = max(18, height - 166)
+    title_height = 62
+    overlay_x = 72
     overlay_width = width-overlay_x-20
     return style_pages([
         {'page':1, 'id':0, 'bg_color':'#08090b'},
@@ -55,9 +58,9 @@ def make_pages(width, height, watercan=False, weather=False):
         {'page':1, 'id':2, 'obj':'obj', 'x':0, 'y':0, 'w':width, 'h':height, 'bg_color':'#08090b', 'bg_opa':255, 'border_width':0, 'radius':0, 'click':1, 'hidden':True},
         {'page':1, 'id':10, 'obj':'label', 'x':overlay_x, 'y':overlay_top, 'w':overlay_width, 'h':title_height, 'text':'Connecting to Home Assistant', 'text_font':24, 'mode':'dots', 'text_color':'#ffffff', 'bg_color':'#08090b', 'bg_opa':220},
         {'page':1, 'id':11, 'obj':'label', 'x':overlay_x, 'y':overlay_top+title_height, 'w':overlay_width, 'h':48, 'text':'', 'text_font':18, 'mode':'dots', 'text_color':'#f1d7ac', 'bg_color':'#08090b', 'bg_opa':220},
-        {'page':1, 'id':15, 'obj':'label', 'x':overlay_x, 'y':overlay_top+title_height+48, 'w':overlay_width, 'h':62, 'text':'', 'text_font':16, 'mode':'dots', 'text_color':'#ffffff', 'bg_color':'#08090b', 'bg_opa':220},
-        {'page':1, 'id':16, 'obj':'label', 'x':overlay_x, 'y':height-197, 'w':overlay_width, 'h':25, 'text':'', 'text_font':15, 'mode':'dots', 'text_color':'#d6dce5', 'bg_color':'#08090b', 'bg_opa':220},
-        {'page':1, 'id':17, 'obj':'label', 'x':overlay_x, 'y':height-168, 'w':overlay_width, 'h':25, 'text':'', 'text_font':14, 'mode':'dots', 'text_color':'#d6dce5', 'bg_color':'#08090b', 'bg_opa':220},
+        {'page':1, 'id':15, 'obj':'label', 'x':overlay_x, 'y':height-100, 'w':overlay_width, 'h':62, 'text':'', 'text_font':16, 'mode':'dots', 'text_color':'#ffffff', 'bg_color':'#08090b', 'bg_opa':220, 'hidden':True},
+        {'page':1, 'id':16, 'obj':'label', 'x':overlay_x, 'y':height-50, 'w':overlay_width, 'h':25, 'text':'', 'text_font':15, 'mode':'dots', 'text_color':'#d6dce5', 'bg_color':'#08090b', 'bg_opa':220},
+        {'page':1, 'id':17, 'obj':'label', 'x':overlay_x, 'y':height-50, 'w':overlay_width, 'h':25, 'text':'', 'text_font':14, 'mode':'dots', 'text_color':'#d6dce5', 'bg_color':'#08090b', 'bg_opa':220},
     ] + menu_objects(1, width, height, watercan, weather) + [
         {'page':2, 'id':0, 'bg_color':'#08090b'},
         {'page':2, 'id':20, 'obj':'label', 'x':rail_width(width)+12, 'y':28, 'w':width-rail_width(width)-24, 'h':60, 'text':'Display settings', 'text_font':24, 'text_color':'#ffffff'},
@@ -122,8 +125,11 @@ class DisplayService:
         self.media_session = requests.Session()
         self.client = None
         if self.panels:
-            self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id='esp32-display-service')
-            self.client.username_pw_set(environment(self.mqtt_config, 'username_env'), environment(self.mqtt_config, 'password_env'))
+            self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=self.mqtt_config.get('client_id', 'media-wall-' + secrets.token_hex(8)))
+            username = self.mqtt_config.get('username') or (environment(self.mqtt_config, 'username_env') if self.mqtt_config.get('username_env') else None)
+            password = self.mqtt_config.get('password') or (environment(self.mqtt_config, 'password_env') if self.mqtt_config.get('password_env') else None)
+            if username:
+                self.client.username_pw_set(username, password)
             self.client.on_connect = self.on_connect
             self.client.on_message = self.on_message
         self.shown = {}
@@ -137,6 +143,7 @@ class DisplayService:
         self.auto = True
         self.rotation_deadline = time.monotonic() + config.get('source_rotation_seconds', 15)
         self.overlay = {}
+        self.overlay_mode = {}
         self.overlay_values = {}
         self.overlay_deadline = {}
         self.overlay_lock = threading.RLock()
@@ -150,6 +157,8 @@ class DisplayService:
         self.live_artwork_keys = {}
         self.artwork_image_cache = {}
         self.artwork_failures = {}
+        from service.channel_logos import ChannelLogos
+        self.channel_logos = ChannelLogos(self.data_root)
         self.sd_stores = {}
         self.storage_errors = {}
         self.orientation_applied = set()
@@ -168,6 +177,10 @@ class DisplayService:
             event = json.loads(payload).get('event')
         except (ValueError, AttributeError):
             event = None
+        # Edge objects emit one short-click up. Lost/long/release events must
+        # never navigate after a drag or a held touch.
+        if re.search(r'/p[134]b20[01]$', message.topic) and event != 'up':
+            return
         if event in ('up', 'release'):
             request = self.menu_request(message.topic)
             if request is not None:
@@ -184,18 +197,26 @@ class DisplayService:
             if not topic.startswith(prefix):
                 continue
             button = topic[len(prefix):]
+            match = re.fullmatch(r'p([134])b([6789])', button)
+            if match:
+                page, object_id = map(int, match.groups())
+                if page == 3 and not display_feature_enabled(display, 'plants'):
+                    return None
+                if page == 4 and not display_feature_enabled(display, 'weather'):
+                    return None
+                return display, f'controls:{page}' if object_id in (7, 8, 9) else f'info:{page}'
             if button in ('p1b1', 'p1b2', 'p1b9', 'p1b19'):
                 return display, 1
             if button == 'p1b14':
                 return display, 2
             if button == 'p2b23':
                 return display, 'back'
-            if 'watercan' in display.get('modules', []):
+            if display_feature_enabled(display, 'plants'):
                 if button == 'p3b64':
                     return display, 2
                 if button in ('p3b0', 'p3b1', 'p3b2', 'p3b3', 'p3b9') or re.fullmatch(r'p3b(?:[1-3][0-9]|4[0-9])', button):
                     return display, 3
-            if display.get('idle_weather_entity'):
+            if display_feature_enabled(display, 'weather'):
                 if button == 'p4b64':
                     return display, 2
                 if button in ('p4b3', 'p4b9'):
@@ -251,11 +272,17 @@ class DisplayService:
 
     def deploy_layout(self, display, profile):
         width, height = profile['width'], profile['height']
-        plants='watercan' in display.get('modules', [])
-        weather=bool(display.get('idle_weather_entity'))
+        try:
+            MenuSDStore(self.session, display['url']).ensure_gear()
+        except (SDStorageError, requests.RequestException, OSError, ValueError):
+            pass  # The native button remains usable if the icon cannot be loaded.
+        plants=display_feature_enabled(display, 'plants')
+        weather=display_feature_enabled(display, 'weather')
         all_pages=make_pages(width,height,watercan=plants,weather=weather)
         if plants: all_pages += make_plant_pages(width,height,weather=weather)
         if weather:
+            font = Path(__file__).with_name('native_fonts') / 'wall-digits.ttf'
+            self.upload(display, font.name, io.BytesIO(font.read_bytes()))
             all_pages += make_weather_pages(width,height,watercan=plants)
 
         style_pages(all_pages)
@@ -264,11 +291,12 @@ class DisplayService:
         # Apply Media navigation immediately as well as saving it for reboot.
         # Recreating its artwork object here could clear an unchanged poster.
         navigation = menu_objects(1, width, height, plants, weather)
+        navigation += [item for item in make_pages(width, height, plants, weather) if item.get('id') in (10, 11, 15, 16, 17) and item['page'] == 1]
         for index in range(0, len(navigation), 4):
             self.command(display, 'json', json.dumps(navigation[index:index+4]))
         if getattr(self, 'watercan_panel', None):
             self.command(display, 'clearpage', 3)
-            if 'watercan' in display.get('modules', []):
+            if display_feature_enabled(display, 'plants'):
                 extra = make_plant_pages(width, height, weather=weather)
                 # Large object-creation batches can be rejected by the panel's
                 # JSON capacity (the header/first row disappeared with eight).
@@ -279,7 +307,7 @@ class DisplayService:
             if not self.watercan_panel.active(display):
                 self.command(display, 'page', 1)
         self.command(display, 'clearpage', 4)
-        if display.get('idle_weather_entity'):
+        if display_feature_enabled(display, 'weather'):
             extra = make_weather_pages(width, height, watercan=plants)
             for index in range(0, len(extra), 4):
                 self.command(display, 'json', json.dumps(extra[index:index+4]))
@@ -300,20 +328,28 @@ class DisplayService:
             if callback:
                 callback(display['id'], name)
 
-    def show_overlay(self, display, show, *, reset_timer=True, page=None):
+    def show_overlay(self, display, show, *, reset_timer=True, page=None, mode=None):
         with self.overlay_lock:
-            self._show_overlay(display, show, reset_timer=reset_timer, page=page)
+            self._show_overlay(display, show, reset_timer=reset_timer, page=page, mode=mode)
 
-    def _show_overlay(self, display, show, *, reset_timer=True, page=None):
+    def _show_overlay(self, display, show, *, reset_timer=True, page=None, mode=None):
         name = display['name']
         if show and not reset_timer and not self.overlay.get(name):
             return  # A late metadata refresh cannot reopen an expired menu.
+        if not hasattr(self, 'overlay_mode'):
+            self.overlay_mode = {}
+        preferences = self.config.get('display_menu', {})
+        if show and reset_timer:
+            self.overlay_mode[name] = mode or ('controls' if page == 2 or preferences.get('interaction', 'tap_info') == 'tap_menu' else 'info')
+        controls = show and self.overlay_mode.get(name, 'info') == 'controls'
+        info = show and not controls
+        gear = not controls and (show or preferences.get('gear_visibility') == 'always')
         values = self.overlay_values.get(name, {})
         updates = []
         shown = getattr(self, 'shown', {})
         idle = name in shown and shown[name] is None
         for object_id in (10, 11, 15, 16, 17):
-            visible = show and bool(values.get(object_id))
+            visible = info and object_id in (10, 11, 17) and bool(values.get(object_id))
             if idle and object_id in (10, 11):
                 visible = bool(values.get(object_id))
             if getattr(self, 'stale', False) and object_id in (10, 11):
@@ -323,24 +359,24 @@ class DisplayService:
             update = {'page': 1, 'id': object_id, 'hidden': not visible}
             profile = getattr(self, 'current_profiles', {}).get(name)
             if profile:
-                x = rail_width(profile['width'])+12 if show else 20
+                x = 72 if info else 20
                 update.update(x=x, w=profile['width']-x-20)
             updates.append(update)
         for object_id in (9, 12, 13, 14):
-            update = {'page': 1, 'id': object_id, 'hidden': not show}
+            update = {'page': 1, 'id': object_id, 'hidden': not controls}
             if object_id == 13:
                 update['text'] = 'Auto: on' if self.playback(display)['auto'] else 'Auto: off'
             updates.append(update)
-        if display.get('idle_weather_entity') and 'watercan' not in display.get('modules', []):
-            updates.append({'page':1,'id':19,'hidden':not show})
-        if 'watercan' in display.get('modules', []):
-            updates.extend({'page': 1, 'id': i, 'hidden': not show} for i in (18, 19))
+        if display_feature_enabled(display, 'weather') and not display_feature_enabled(display, 'plants'):
+            updates.append({'page':1,'id':19,'hidden':not controls})
+        if display_feature_enabled(display, 'plants'):
+            updates.extend({'page': 1, 'id': i, 'hidden': not controls} for i in (18, 19))
             plant_view = self.watercan_panel.view(display) if getattr(self, 'watercan_panel', None) else {}
             for i in (9, 60, 63, 64, 66, 61, 62):
-                visible = show and (i not in (61, 62) or plant_view.get('count', 1) > 1) and (i != 63 or bool(display.get('idle_weather_entity')))
+                visible = controls and (i not in (61, 62) or plant_view.get('count', 1) > 1) and (i != 63 or display_feature_enabled(display, 'weather'))
                 update = {'page': 3, 'id': i, 'hidden': not visible}
                 if i == 64:
-                    tabs = 3 if display.get('idle_weather_entity') else 2
+                    tabs = 3 if display_feature_enabled(display, 'weather') else 2
                     paging = 2 if plant_view.get('count', 1) > 1 else 0
                     update['y'] = 20 + 60 * (tabs + paging)
                 updates.append(update)
@@ -350,9 +386,15 @@ class DisplayService:
             updates.append('page 4' if active_weather else 'page 3' if active_plant else 'page 1')
         elif page is not None:
             updates.append(f'page {page}')
-        if display.get('idle_weather_entity'):
-            updates.append({'page':1,'id':65,'hidden':not show})
-            updates.extend({'page': 4, 'id': i, 'hidden': not show or (i==63 and 'watercan' not in display.get('modules',[]))} for i in (9, 60, 63, 64, 65))
+        if display_feature_enabled(display, 'weather'):
+            updates.append({'page':1,'id':65,'hidden':not controls})
+            updates.extend({'page': 4, 'id': i, 'hidden': not controls or (i==63 and not display_feature_enabled(display, 'plants'))} for i in (9, 60, 63, 64, 65))
+        active_plant = getattr(self, 'watercan_panel', None) and self.watercan_panel.active(display)
+        active_weather = getattr(self, 'idle_pages', None) and self.idle_pages.active(display)
+        active_page = 4 if active_weather else 3 if active_plant else 1
+        for current in (1, *([3] if display_feature_enabled(display, 'plants') else []), *([4] if display_feature_enabled(display, 'weather') else [])):
+            updates.append({'page': current, 'id': 6, 'hidden': not controls})
+            updates.extend({'page': current, 'id': i, 'hidden': not gear or current != (page if page in (1, 3, 4) else active_page)} for i in (7, 8))
         if show:
             active_plant = getattr(self, 'watercan_panel', None) and self.watercan_panel.active(display)
             active_weather = getattr(self, 'idle_pages', None) and self.idle_pages.active(display)
@@ -409,11 +451,18 @@ class DisplayService:
                     break
                 if request is not None:
                     display, page = request
+                    mode = None
+                    if isinstance(page, str) and page.startswith(('controls:', 'info:')):
+                        mode, number = page.split(':')
+                        page = int(number)
                     if page == 'back':
                         active_plant = getattr(self, 'watercan_panel', None) and self.watercan_panel.active(display)
                         active_weather = getattr(self, 'idle_pages', None) and self.idle_pages.active(display)
                         page = 4 if active_weather else 3 if active_plant else 1
-                    self.show_overlay(display, True, page=page)
+                        mode = 'info'
+                    elif mode is None and page in (1, 3, 4) and self.overlay.get(display['name']) and getattr(self, 'overlay_mode', {}).get(display['name']) == 'controls':
+                        mode = 'info'  # Content outside the menu dismisses controls, including tap_menu mode.
+                    self.show_overlay(display, True, page=page, mode=mode)
                 self.expire_overlays()
             except (RuntimeError, OSError, ValueError):
                 # Keep retrying while MQTT reconnects; media fetching must not own this clock.
@@ -468,11 +517,28 @@ class DisplayService:
         return None
 
     def fetch_player(self, source):
-        response = getattr(self, 'media_session', self.session).get(self.ha['url'].rstrip('/') + '/api/states/' + source['entity'],
-                                    headers={'Authorization': 'Bearer ' + self.token}, timeout=10)
-        response.raise_for_status()
-        state = response.json()
         entity = source['entity']
+        plex_item, ha_error = None, None
+        try:
+            response = getattr(self, 'media_session', self.session).get(
+                self.ha['url'].rstrip('/') + '/api/states/' + entity,
+                headers={'Authorization': 'Bearer ' + self.token}, timeout=10)
+            response.raise_for_status()
+            state = response.json()
+        except requests.RequestException as error:
+            ha_error = error
+            state = {'state': 'unavailable'}
+        if (state['state'] not in ('playing', 'paused') and source.get('plex_client_id')
+                and source.get('_slot') != 'music' and source.get('kind') != 'sonos'
+                and hasattr(self, 'enricher')):
+            try:
+                fallback = self.enricher.playback(source['plex_client_id'])
+            except (requests.RequestException, OSError, ValueError, TypeError, KeyError):
+                fallback = None
+            if fallback:
+                state, plex_item = fallback
+        if ha_error and plex_item is None:
+            raise ha_error
         if state['state'] not in ('playing', 'paused'):
             self.live_state.operations.inactive(source['id'], source['entity'])
             return None
@@ -496,7 +562,7 @@ class DisplayService:
                 return None
         else:
             self.pause_started.pop(entity, None)
-        if (source.get('kind') == 'sonos' or source.get('_slot') == 'music') and str(attributes.get('source', '')).strip().lower() == 'tv':
+        if is_tv_audio(source, attributes):
             return None
         image = attributes.get(source.get('artwork', 'entity_picture'))
         media_type = str(attributes.get('media_content_type') or source.get('kind') or '').lower()
@@ -518,6 +584,8 @@ class DisplayService:
             timing_operation, timing_new = self.live_state.operations.movie(source['id'], source['entity'], signature, self.panels)
         result = {'id': source['id'], 'label': source.get('label', source['id']),
                   'entity': source['entity'],
+                  'app_id': attributes.get('app_id'), 'app_name': attributes.get('app_name'),
+                  'channel': attributes.get('media_channel'),
                   'title': attributes.get('media_title') or attributes.get('friendly_name') or source['id'],
                   'subtitle': attributes.get('media_artist') or attributes.get('media_album_name') or state['state'],
                   'image': image, 'ha_image': image, 'media_type': media_type or None, 'state': state['state'],
@@ -534,7 +602,14 @@ class DisplayService:
             result['timing_operation'] = timing_operation
             result['_timing_new'] = timing_new
         ha_position = result['position']
-        result = self.enricher.enrich(result) if hasattr(self, 'enricher') and not youtube else result
+        if hasattr(self, 'enricher') and not youtube:
+            if plex_item is not None:
+                result = self.enricher.enrich(result, plex_item=plex_item)
+                result['playback_provider'] = 'Plex'
+            elif source.get('plex_client_id'):
+                result = self.enricher.enrich(result, plex_client_id=source['plex_client_id'])
+            else:
+                result = self.enricher.enrich(result)
         # Some Apple TV/Plex entities report "music" for video. Preserve the
         # pre-provider observation time when enrichment confirms movie/TV playback.
         if not timing_operation and result.get('media_type') in ('movie', 'tv'):
@@ -601,7 +676,8 @@ class DisplayService:
             if getattr(self, 'media_stop', None) is not None and self.media_stop.is_set():
                 return None
             identity = (source.get('artist'), source.get('album')) if source.get('media_type') == 'music' and source.get('album') and candidate['provider'] != 'Plex track' else (source.get('series_title') or source.get('title'), source.get('album'))
-            key = (candidate['transport'], candidate['url'], *identity)
+            key = (candidate['transport'], candidate['url'], *identity,
+                   source.get('app_id'), source.get('app_name'), source.get('channel'))
             cached = self.artwork_image_cache.get(source['id'])
             if cached and cached[0] == key:
                 image = cached[1].copy()
@@ -625,6 +701,17 @@ class DisplayService:
             source.pop('artwork_public_url', None)
             if candidate.get('public_url'):
                 source['artwork_public_url'] = candidate['public_url']
+            return source
+        logos = getattr(self, 'channel_logos', None)
+        match = logos.match(source) if logos else None
+        if match:
+            digest, image = match
+            key = ('channel-logo', digest)
+            source['_artwork_key'], source['_artwork_image'] = key, image
+            source['_timing_cache_hit'] = False
+            source['artwork_provider'] = 'Channel/app logo'
+            source['image'] = None
+            source.pop('artwork_public_url', None)
             return source
         # Missing or failed artwork must not hide confirmed playback or reuse
         # another title's cached poster. Retry failed providers on the next poll
@@ -815,6 +902,8 @@ class DisplayService:
         title = source.get('series_title') if source.get('media_type') == 'tv' else source.get('title')
         self.prop(display, 10, 'text', panel_text(title or source['title']))
         detail, overview, source_name, progress = self.metadata_lines(source)
+        if source.get('state') == 'paused':
+            progress = 'Paused' + (' - ' + progress if progress else '')
         self.prop(display, 11, 'text', detail or panel_text(source.get('subtitle')))
         self.prop(display, 15, 'text', overview)
         self.prop(display, 16, 'text', source_name)
@@ -912,12 +1001,12 @@ class DisplayService:
                                 source = self.display_source(display, advance=True)
                                 if display['name'] in self.current_profiles:
                                     self.render(display, source, self.current_profiles[display['name']])
-                                self.show_overlay(display, True)
+                                self.show_overlay(display, True, mode='controls')
                             elif topic.endswith('/p1b13'):
                                 state = self.playback(display)
                                 state['auto'] = not state['auto']
                                 state['deadline'] = time.monotonic() + self.config.get('source_rotation_seconds', 15)
-                                self.show_overlay(display, True)
+                                self.show_overlay(display, True, mode='controls')
                             elif topic.endswith('/p1b14'):
                                 self.show_overlay(display, True, page=2)
                             elif any(topic.endswith(f'/p2b{button}') for button in PANEL_ORIENTATION_BUTTONS):
@@ -978,15 +1067,15 @@ class DisplayService:
                                         self.prop(display, object_id, 'hidden', False)
                                 else:
                                     source = self.display_source(display)
-                                    if display.get('idle_weather_entity') or 'watercan' in display.get('modules', []):
+                                    if display_feature_enabled(display, 'weather') or display_feature_enabled(display, 'plants'):
                                         self.idle_pages.tick(display, source, profile)
-                                    weather_active = display.get('idle_weather_entity') and self.idle_pages.active(display)
+                                    weather_active = display_feature_enabled(display, 'weather') and self.idle_pages.active(display)
                                     plant_active = getattr(self, 'watercan_panel', None) and self.watercan_panel.active(display)
                                     if not weather_active and not plant_active:
                                         self.render(display, source, profile)
-                                if getattr(self, 'watercan_panel', None) and 'watercan' in display.get('modules', []):
+                                if getattr(self, 'watercan_panel', None) and display_feature_enabled(display, 'plants'):
                                     self.watercan_panel.render(display, profile)
-                                if display.get('idle_weather_entity'):
+                                if display_feature_enabled(display, 'weather'):
                                     self.idle_pages.render(display, profile)
                                 self.live_state.display_status(display_id, 'ready')
                         except (requests.RequestException, RuntimeError, OSError, ValueError):
@@ -1036,6 +1125,10 @@ class ServiceRunner:
 
     def _run(self):
         while not self.shutdown_event.is_set():
+            settings = self.store.snapshot()
+            if not settings['media']['sources'] or not settings['displays']:
+                self.shutdown_event.wait(1)
+                continue
             stop = threading.Event()
             with self.lock:
                 self.stop_event = stop
@@ -1057,6 +1150,7 @@ class ServiceRunner:
 
     def restart(self):
         self.live_state.operations.cancel_pending()
+        self.plants.refresh_settings()
         with self.lock:
             if self.stop_event:
                 self.stop_event.set()
@@ -1081,16 +1175,15 @@ def main():
     parser.add_argument('--preview-only', action='store_true', help='Serve simulated preview without HA or MQTT')
     parser.add_argument('--web-port', type=int, default=8080)
     parser.add_argument('--web-host', default='0.0.0.0')
-    parser.add_argument('--reset-admin', action='store_true', help='Clear the admin login and print a new setup code')
+    parser.add_argument('--reset-admin', action='store_true', help='Clear the administrator account and sessions; retain device settings')
     args = parser.parse_args()
     from service.web import start_preview
     timing_log = configure(args.data)
     store = SettingsStore(args.data, args.config, os.environ)
     if args.reset_admin:
-        print('New one-time setup code: ' + store.reset_admin(), flush=True)
+        store.reset_admin()
+        print('Administrator reset. Open the login page to create your account.', flush=True)
         return
-    if store.setup_required():
-        print('First-run admin setup code: ' + store.setup_code_for_startup(), flush=True)
     live_state = LiveState()
     runner = None if args.preview_only else ServiceRunner(store, live_state)
     if runner:
