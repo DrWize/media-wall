@@ -6,6 +6,7 @@ const picker=window.MediaWallDevicePicker,pickerStates={connections:{},organize:
 let savedExtras;
 let populateRoom='',activePicker,screenSetup,previewRenderer;
 const escapeText=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const randomId=prefix=>prefix+'-'+(globalThis.crypto?.randomUUID?.().replaceAll('-','')||Array.from({length:16},()=>Math.floor(Math.random()*16).toString(16)).join('')).slice(0,8);
 const option=(value,label,selected)=>`<option value="${escapeText(value)}"${value===selected?' selected':''}>${escapeText(label)}</option>`;
 const homeOptions=selected=>model.homes.map(h=>option(h.id,h.name,selected)).join('');
 const roomOptions=(home,selected)=>option('','Unassigned',selected)+model.rooms.filter(r=>r.home_id===home).map(r=>option(r.id,r.name,selected)).join('');
@@ -130,9 +131,9 @@ function renderOrganize(){
   let roomPicker=mountDevices('room-players','organize');
   if($('populate-room'))$('populate-room').onchange=()=>{populateRoom=$('populate-room').value;roomPicker.refresh();};
   const edit=operation=>{applyLocal(collect());operation();render();scheduleSave();};
-  $('add-home').onclick=()=>edit(()=>model.homes.push({id:'home-'+crypto.randomUUID().slice(0,8),name:'New home',timezone:model.homes[0].timezone}));
+  $('add-home').onclick=()=>edit(()=>model.homes.push({id:randomId('home'),name:'New home',timezone:model.homes[0].timezone}));
   $('add-room').onclick=()=>{
-    const id='room-'+crypto.randomUUID().slice(0,8);
+    const id=randomId('room');
     edit(()=>{model.rooms.push({id,name:'New room',home_id:model.homes[0].id});populateRoom=id;pickerStates.organize.room='';});
     $(`room-name-${id}`).focus();$(`room-name-${id}`).select();
     $('status').textContent='New room added. Name it, then choose its players below.';

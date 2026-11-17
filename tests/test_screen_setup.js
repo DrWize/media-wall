@@ -1,6 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict');
 const setup=require('../service/screen-setup.js');
+const insecureId=setup.randomId('room');
+assert.match(insecureId,/^room-[0-9a-f]{8}$/,'Room creation must work without secure-context crypto.randomUUID');
 const model={homes:[{id:'home',name:'Home',timezone:'Europe/Stockholm'}],rooms:[{id:'living',name:'Living room',home_id:'home'},{id:'kitchen',name:'Kitchen',home_id:'home'}],players:[
   {entity:'media_player.tv',source_id:'tv',label:'TV',kind:'media',enabled:true,home_id:'home',room_id:'living'},
   {entity:'media_player.arc',source_id:'arc',label:'Speaker',kind:'sonos',enabled:true,home_id:'home',room_id:'living'},

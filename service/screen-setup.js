@@ -2,6 +2,7 @@
   'use strict';
   const escape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const unique=values=>[...new Set(values)];
+  const randomId=prefix=>prefix+'-'+(globalThis.crypto?.randomUUID?.().replaceAll('-','')||Array.from({length:16},()=>Math.floor(Math.random()*16).toString(16)).join('')).slice(0,8);
   function draftFor(model){
     const old=model.display_draft||{},home=old.home_id||model.homes[0].id;
     const selections=old.media_selections?{video:[...old.media_selections.video],music:[...old.media_selections.music]}:{video:[],music:[]};
@@ -80,7 +81,7 @@
         $('cancel-room').onclick=()=>{$('new-room').hidden=true;};
         $('save-room').onclick=()=>{collect();const name=$('new-room-name').value.trim();if(!name){options.error(Error('Name your room to continue.'));return;}
           let room=model.rooms.find(r=>r.home_id===draft.home_id&&r.name.toLowerCase()===name.toLowerCase());
-          if(!room){room={id:'room-'+crypto.randomUUID().slice(0,8),home_id:draft.home_id,name};model.rooms.push(room);}draft.room_id=room.id;render();options.changed();};
+          if(!room){room={id:randomId('room'),home_id:draft.home_id,name};model.rooms.push(room);}draft.room_id=room.id;render();options.changed();};
       }
       if(step===3){
         container.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{closePicker();removePlayer(draft,b.dataset.remove);notice='Player removed from this screen.';showGuide=!draft.source_ids.length;render();options.changed();});
@@ -137,6 +138,6 @@
       draft.setup_step=Math.max(1,Math.min(4,draft.setup_step+direction));model.display_draft=draft;render();
     },destroy:()=>{alive=false;scanNumber++;extras?.destroy();}};
   }
-  const api={draftFor,filteredPlayers,groups,addPlayer,removePlayer,validateStep,mount};
+  const api={randomId,draftFor,filteredPlayers,groups,addPlayer,removePlayer,validateStep,mount};
   if(typeof module!=='undefined')module.exports=api;else root.MediaWallScreenSetup=api;
 })(typeof window==='undefined'?globalThis:window);

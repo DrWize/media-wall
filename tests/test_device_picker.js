@@ -45,6 +45,7 @@ const context=vm.createContext({window:{MediaWallDevicePicker:picker},document:{
 vm.runInContext(fs.readFileSync('service/setup.js','utf8'),context);
 vm.runInContext('model=fixtureModel',context);
 const collected=JSON.parse(vm.runInContext('JSON.stringify(collect())',context));
+assert.match(vm.runInContext("randomId('room')",context),/^room-[0-9a-f]{8}$/,'Homes and rooms need a plain-HTTP fallback ID');
 assert.equal(collected.players.length,42);
 assert.equal(collected.players.find(p=>p.entity==='media_player.arc').enabled,true);
 assert.equal(collected.players.find(p=>p.entity==='media_player.apple_tv').enabled,false);
