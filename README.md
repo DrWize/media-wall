@@ -76,6 +76,8 @@ Optional legacy Home Assistant-reference tests require an explicitly configured 
 
 See [verification evidence](docs/verification.md), [the roadmap](TODO.md), [onboarding](docs/onboarding.md) and [reuse provenance](docs/reuse.md). Automated checks, prior browser evidence and physical-device acceptance are recorded separately. Native VM/systemd and remaining companion UI acceptance are not claimed complete.
 
+For a native LXC/VM installation with a forgotten administrator password, run `sudo media-wall-reset-admin` from its console or over SSH, then create a new account at `/login`. The reset retains connections, displays and media settings.
+
 ## Repository and attribution
 
 This repository contains Media Wall Platform 1.3.0. The 1.2.0 source replacement retained the earlier Git history. It reuses the original engine and renderer; provenance is recorded in [the reuse manifest](docs/reuse-manifest.json). Retain bundled third-party licenses and attribution. A project-wide license decision and public/HACS distribution remain future work.

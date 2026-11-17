@@ -167,3 +167,9 @@ The HA companion is not packaged; HA/Windows target instructions currently offer
 - JavaScript: all 19 test_*.js suites passed from the replacement checkout. Live Compose configuration validated; relative Markdown links in README/docs/integration/desktop guides resolved.
 - Fresh CLI smoke inside the network-isolated image: service boot, empty initial state, account creation, authenticated setup, all four tab labels and footer version 1.2.0 / build date 2026-11-17 passed. This is API/template evidence, not graphical or hardware acceptance.
 - No running local container, remote guest, Home Assistant or production checkout was changed. No release/image publication or repository visibility change is included.
+
+## Native SSH administrator reset - 2026-11-17
+
+- Added the root-only `media-wall-reset-admin` native command and installation through release activation. It stops the service only when it was running, invokes the existing application reset with the canonical config/data paths, and restores the prior running/stopped state.
+- Disposable network-disabled native-helper regression passed both initial service states and checked the exact application arguments. Existing activation, backup, restore and rollback cases continued to pass.
+- All 25 `tests.test_admin` checks passed in the isolated 1.3.0 image, including administrator reset/session invalidation and retained configuration behavior. Shell parsing is exercised by the native-helper regression. No password or private configuration entered test output.

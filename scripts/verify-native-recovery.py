@@ -80,13 +80,25 @@ sys.exit(code)
     data = Path('/var/lib/media-wall/settings.json')
     data.write_text('{"synthetic":true}')
     Path('/var/lib/media-wall/sessions.json').write_text('{"fixture":"session"}')
+    # The reset helper uses the active release's CLI. Record its exact arguments.
+    interpreter.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > /tmp/native-python-args\nexit 0\n')
+    interpreter.chmod(0o755)
     state(False)
     run('activate.sh', 'r1', '--unknown', success=False)
     assert not read_state()['calls']
     run('activate.sh', 'r1', '--preview-only')
     assert Path('/opt/media-wall/current').resolve().name == 'r1'
     assert '--preview-only' in Path('/etc/systemd/system/media-wall.service.d/staging.conf').read_text()
+    assert Path('/usr/local/sbin/media-wall-reset-admin').stat().st_mode & 0o111
     results = ['activation rejects unknown mode before mutation; preview override installed']
+    for active in (False, True):
+        state(active)
+        run('media-wall-reset-admin')
+        assert read_state()['active'] == active
+        arguments = Path('/tmp/native-python-args').read_text().splitlines()
+        assert arguments == ['-m', 'service.app', '--config', '/etc/media-wall/display-service.yaml',
+                             '--data', '/var/lib/media-wall', '--reset-admin']
+    results.append('SSH reset command uses supported CLI and preserves running/stopped state')
     for active in (False, True):
         state(active)
         archive = Path(f'/tmp/native-backups/state-{active}.tar.gz')

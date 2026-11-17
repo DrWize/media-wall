@@ -53,6 +53,16 @@ sudo systemctl status media-wall
 
 Verify auth, state/artwork, restart persistence and new Web pairing. Use standalone viewer acceptance first; the initial HA companion exists, but its remaining browser/editor acceptance is tracked separately.
 
+## Reset a forgotten administrator password
+
+From the native LXC/VM console or an SSH session, run:
+
+```sh
+sudo media-wall-reset-admin
+```
+
+The command clears the administrator account and active web sessions, then restores the service to its prior running or stopped state. It retains connections, displays, media settings and other application data. Open `/login` afterward to create a new administrator account with a password of at least 10 characters.
+
 Paths: /opt/media-wall/releases, private /etc/media-wall, private /var/lib/media-wall. Native helpers support backup/restore/update/rollback; review arguments before operating the new target. Configure update-review environment before using automated checks.
 
 ## VM acceptance still required

@@ -15,6 +15,20 @@
   "project_changes": [
     {
       "recorded": "2026-11-17",
+      "summary": "Native SSH administrator reset command reuses the supported application reset path, preserves configuration and restores prior service state.",
+      "reused_paths": [
+        "service/app.py",
+        "service/settings.py",
+        "deploy/native/activate.sh",
+        "scripts/verify-native-recovery.py"
+      ],
+      "new_paths": [
+        "deploy/native/media-wall-reset-admin"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-17",
       "summary": "1.3.0 roadmap/version update: Docker primary workflow, eventual native LXC lifecycle, correctness checks, shared logos and private media history remain planned. Reuse existing version/build-date and deployment infrastructure; no new feature APIs.",
       "reused_paths": [
         "service/version.py",

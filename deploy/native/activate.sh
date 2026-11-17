@@ -8,11 +8,14 @@ release_root=/opt/media-wall/releases/$release_id
 [[ -x $release_root/.venv/bin/python && -f /etc/media-wall/display-service.yaml ]] || exit 1
 unit_source=$(dirname "$(readlink -f "$0")")/media-wall.service
 [[ -f $unit_source ]] || exit 1
+reset_source=$(dirname "$unit_source")/media-wall-reset-admin
+[[ -f $reset_source ]] || exit 1
 systemctl stop media-wall.service 2>/dev/null || true
 if [[ -L /opt/media-wall/current ]]; then readlink -f /opt/media-wall/current > /opt/media-wall/previous-release; fi
 ln -s "$release_root" /opt/media-wall/current.new
 mv -Tf /opt/media-wall/current.new /opt/media-wall/current
 install -m 644 "$unit_source" /etc/systemd/system/media-wall.service
+install -m 755 "$reset_source" /usr/local/sbin/media-wall-reset-admin
 for unit in media-wall-update-review.service media-wall-update-review.timer; do
   install -m 644 "$(dirname "$unit_source")/$unit" /etc/systemd/system/"$unit"
 done
