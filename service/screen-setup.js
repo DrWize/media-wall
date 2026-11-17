@@ -132,7 +132,10 @@
       if(focused){$('playback-search').focus();$('playback-search').setSelectionRange(cursor,cursor);}
     }
     render();
-    return {collect,step:()=>draft.setup_step,move:direction=>{collect();if(direction>0)validateStep(draft);draft.setup_step=Math.max(1,Math.min(4,draft.setup_step+direction));model.display_draft=draft;},destroy:()=>{alive=false;scanNumber++;extras?.destroy();}};
+    return {collect,step:()=>draft.setup_step,move:direction=>{
+      collect();if(direction>0)validateStep(draft);
+      draft.setup_step=Math.max(1,Math.min(4,draft.setup_step+direction));model.display_draft=draft;render();
+    },destroy:()=>{alive=false;scanNumber++;extras?.destroy();}};
   }
   const api={draftFor,filteredPlayers,groups,addPlayer,removePlayer,validateStep,mount};
   if(typeof module!=='undefined')module.exports=api;else root.MediaWallScreenSetup=api;

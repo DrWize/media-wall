@@ -15,6 +15,19 @@
   "project_changes": [
     {
       "recorded": "2026-11-17",
+      "summary": "Repair legacy administrator recreation and screen setup: recover completed installations with existing displays, normalize inherited playback types and keep visible wizard steps synchronized.",
+      "reused_paths": [
+        "service/settings.py",
+        "service/onboarding.py",
+        "service/screen-setup.js",
+        "tests/test_onboarding.py",
+        "tests/test_screen_setup_ui.js"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-17",
       "summary": "Native SSH administrator reset command reuses the supported application reset path, preserves configuration and restores prior service state.",
       "reused_paths": [
         "service/app.py",

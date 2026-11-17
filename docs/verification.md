@@ -174,3 +174,10 @@ The HA companion is not packaged; HA/Windows target instructions currently offer
 - Disposable network-disabled native-helper regression passed both initial service states and checked the exact application arguments and service-user identity. Existing activation, backup, restore and rollback cases continued to pass.
 - All 25 `tests.test_admin` checks passed in the isolated 1.3.0 image, including administrator reset/session invalidation and retained configuration behavior. Shell parsing is exercised by the native-helper regression. No password or private configuration entered test output.
 - Named LXC 192.168.1.97: installed the committed helper at `/usr/local/sbin/media-wall-reset-admin`; shell parsing, byte-for-byte installation, root-only refusal and unchanged active 1.3.0 API health passed. The reset action itself was deliberately not invoked during deployment.
+
+## Legacy onboarding and screen-step repair - 2026-11-17
+
+- Live read-only diagnosis on the named LXC found one existing display, no onboarding record in the pre-upgrade backup, and a post-reset incomplete onboarding record with no rooms and an empty Plex playback type. Secrets were not printed or copied.
+- Account creation now derives onboarding after adding the new administrator. Saved configured installs with an existing display and no active display draft recover as completed. Empty/unknown inherited player types normalize to generic media.
+- The screen wizard now renders each locally validated step immediately. An empty room list reaches Step 2 and exposes `Create room`, rather than leaving Step 1 visible with Step 2 validation.
+- Full isolated regression: 285 Python tests passed with two intentional external-reference skips; all 19 JavaScript suites and Compose validation passed. Focused tests cover reset/recreate on a legacy configured install, incomplete-model recovery, invalid player normalization, save persistence, and empty-room step rendering.

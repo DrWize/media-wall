@@ -560,10 +560,10 @@ class SettingsStore:
             if not self.setup_required():
                 raise ValueError("An administrator already exists. Sign in instead.")
             candidate = self.snapshot()
+            candidate["admin"] = {"username": username, "password_hash": _hash_secret(password)}
             if 'onboarding' not in candidate:
                 from service.onboarding import progress
                 candidate['onboarding'] = progress(candidate)
-            candidate["admin"] = {"username": username, "password_hash": _hash_secret(password)}
             candidate.pop("setup_code_hash", None)  # Discard obsolete bootstrap state on migration.
             self.save(candidate)
             self.pending_setup_path.unlink(missing_ok=True)

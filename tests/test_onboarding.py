@@ -102,6 +102,40 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(reopened.snapshot()['connections'], before['connections'])
         self.assertEqual(json.loads((self.store.root/'sessions.json').read_text())['sessions'], {})
 
+    def test_legacy_configured_install_stays_complete_after_admin_reset(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            from tests.fixtures import legacy_store
+            store = legacy_store(temporary)
+            store.create_admin('oldadmin', 'synthetic-password')
+            legacy = store.snapshot()
+            legacy.pop('onboarding')
+            store.save(legacy)
+            store.reset_admin()
+            store.create_admin('newadmin', 'replacement-password')
+            restored = progress(store.snapshot())
+            self.assertTrue(restored['completed'])
+            self.assertEqual(restored['active_tab'], 'displays')
+            self.assertEqual(len(store.snapshot()['displays']), 1)
+            self.assertFalse(required(store.snapshot()))
+
+    def test_incomplete_saved_legacy_model_recovers_and_normalizes_player_kind(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            from tests.fixtures import legacy_store
+            store = legacy_store(temporary)
+            store.create_admin('testadmin', 'synthetic-password')
+            settings = store.snapshot()
+            model = progress(settings)
+            model.update(completed=False, adding_display=False, stage=3,
+                         active_tab='displays', display_draft={})
+            model['players'][0]['kind'] = ''
+            settings['onboarding'] = model
+            store.save(settings)
+            recovered = progress(store.snapshot())
+            self.assertTrue(recovered['completed'])
+            self.assertEqual(recovered['players'][0]['kind'], 'media')
+            save_progress(store, {'action': 'save'}, self.test_connection)
+            self.assertEqual(progress(store.snapshot())['players'][0]['kind'], 'media')
+
     def test_discovery_keeps_unavailable_players_room_suggestions_and_manual_names(self):
         model = self.connect()
         self.assertEqual(len(model['rooms']), 2)

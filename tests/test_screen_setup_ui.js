@@ -36,6 +36,16 @@ const playback=players=>({checked_at:'2026-10-12T12:00:00Z',players});
 const movie=playback([{entity:'media_player.tv',state:'playing',title:'Fixture movie',app:'Plex',has_artwork:true},{entity:'media_player.arc',state:'playing',tv_audio:true,title:'TV Audio'},{entity:'media_player.kitchen',state:'paused',title:'Other music'},{entity:'media_player.offline',state:'unavailable'}]);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
+  const emptyRoomModel={...model,rooms:[],display_draft:{name:'Living room wall',setup_step:1}};
+  const emptyRoomRoot=new Element();
+  const emptyRoomSetup=setup.mount(emptyRoomRoot,{model:()=>emptyRoomModel,changed:()=>{},error:e=>{throw e;},cancel:()=>{}});
+  assert.match(emptyRoomRoot.innerHTML,/What would you like to call this screen/);
+  emptyRoomSetup.move(1);
+  assert.equal(emptyRoomSetup.step(),2);
+  assert.match(emptyRoomRoot.innerHTML,/Where will this screen be/);
+  assert.match(emptyRoomRoot.innerHTML,/Create room/);
+  emptyRoomSetup.destroy();
+
   const root=new Element(),requests=[];let reply=movie,changes=0;
   const mounted=setup.mount(root,{model:()=>model,changed:()=>changes++,error:e=>{throw e;},cancel:()=>{},api:async(path,data)=>{
     requests.push({path,data});if(reply instanceof Error)throw reply;return reply;

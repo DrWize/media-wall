@@ -10,6 +10,14 @@ import requests
 from service.settings import ENTITY_RE, NODE_RE, check_fields, validate_settings
 
 
+PLAYBACK_KINDS = ('media', 'sonos', 'apple_tv')
+
+
+def playback_kind(value, fallback='media'):
+    """Normalize inherited empty/unknown playback types without guessing a device."""
+    return value if value in PLAYBACK_KINDS else fallback
+
+
 def device_type(player, hint=None):
     """Descriptive discovery category; never changes the playback kind."""
     if player.get('kind') in ('sonos', 'apple_tv'):
@@ -25,10 +33,14 @@ def progress(settings):
     if saved is not None:
         model = copy.deepcopy(saved)
         for player in model['players']:
+            player['kind'] = playback_kind(player.get('kind'))
             player.setdefault('device_type', device_type(player))
         model.setdefault('active_tab', ('connections', 'organize', 'displays')[model['stage'] - 1])
         if model['completed'] and not settings['displays']:
             model.update(completed=False, adding_display=False, stage=3, active_tab='displays')
+        elif (settings['displays'] and not model['completed'] and not model.get('adding_display')
+              and not model.get('editing_display_id') and not model.get('display_draft')):
+            model.update(completed=True, adding_display=False, stage=3, active_tab='displays')
         return model
     players, associations = [], []
     for source in settings['media']['sources']:
@@ -37,7 +49,7 @@ def progress(settings):
             player = source.get(slot)
             if player:
                 players.append({'entity': player['entity'], 'label': source['label'],
-                                'kind': player.get('kind', 'sonos' if slot == 'music' else 'media'),
+                                'kind': playback_kind(player.get('kind'), 'sonos' if slot == 'music' else 'media'),
                                 'source_id': source['id'] if not occupied else source['id'][:48] + '-' + hashlib.sha256(player['entity'].encode()).hexdigest()[:12],
                                 'legacy_source_id': source['id'], 'preferences': copy.deepcopy(player),
                                 'enabled': True, 'home_id': 'home', 'room_id': '', 'available': False})
@@ -132,7 +144,7 @@ def merge_discovery(store, discovered):
             if found['entity'] in previous:
                 existing = previous[found['entity']]
                 existing['available'] = found['available']
-                existing['kind'] = found['kind'] if found['kind'] != 'media' else existing['kind']
+                existing['kind'] = found['kind'] if found['kind'] != 'media' else playback_kind(existing.get('kind'))
                 existing['device_type'] = found.get('device_type', device_type(found))
             else:
                 model['players'].append({**found, 'enabled': True, 'home_id': model['homes'][0]['id'], 'room_id': room_id,
