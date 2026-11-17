@@ -170,6 +170,6 @@ The HA companion is not packaged; HA/Windows target instructions currently offer
 
 ## Native SSH administrator reset - 2026-11-17
 
-- Added the root-only `media-wall-reset-admin` native command and installation through release activation. It stops the service only when it was running, invokes the existing application reset with the canonical config/data paths, and restores the prior running/stopped state.
-- Disposable network-disabled native-helper regression passed both initial service states and checked the exact application arguments. Existing activation, backup, restore and rollback cases continued to pass.
+- Added the root-only `media-wall-reset-admin` native command and installation through release activation. It stops the service only when it was running, invokes the existing application reset as the `media-wall` service user with the canonical config/data paths, and restores the prior running/stopped state.
+- Disposable network-disabled native-helper regression passed both initial service states and checked the exact application arguments and service-user identity. Existing activation, backup, restore and rollback cases continued to pass.
 - All 25 `tests.test_admin` checks passed in the isolated 1.3.0 image, including administrator reset/session invalidation and retained configuration behavior. Shell parsing is exercised by the native-helper regression. No password or private configuration entered test output.

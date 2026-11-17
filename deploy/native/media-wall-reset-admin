@@ -24,5 +24,5 @@ if $was_active; then
   systemctl stop media-wall.service
 fi
 
-"$runtime" -m service.app --config "$config" --data "$data" --reset-admin
+runuser -u media-wall -- "$runtime" -m service.app --config "$config" --data "$data" --reset-admin
 echo 'Open /login to create a new administrator account. Connections, displays and media settings were retained.'

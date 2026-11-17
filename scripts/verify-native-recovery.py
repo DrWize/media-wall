@@ -81,7 +81,7 @@ sys.exit(code)
     data.write_text('{"synthetic":true}')
     Path('/var/lib/media-wall/sessions.json').write_text('{"fixture":"session"}')
     # The reset helper uses the active release's CLI. Record its exact arguments.
-    interpreter.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > /tmp/native-python-args\nexit 0\n')
+    interpreter.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > /tmp/native-python-args\nid -u > /tmp/native-python-uid\nexit 0\n')
     interpreter.chmod(0o755)
     state(False)
     run('activate.sh', 'r1', '--unknown', success=False)
@@ -98,6 +98,8 @@ sys.exit(code)
         arguments = Path('/tmp/native-python-args').read_text().splitlines()
         assert arguments == ['-m', 'service.app', '--config', '/etc/media-wall/display-service.yaml',
                              '--data', '/var/lib/media-wall', '--reset-admin']
+        assert int(Path('/tmp/native-python-uid').read_text()) == int(
+            subprocess.check_output(['id', '-u', 'media-wall'], text=True))
     results.append('SSH reset command uses supported CLI and preserves running/stopped state')
     for active in (False, True):
         state(active)
