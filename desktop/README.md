@@ -1,8 +1,27 @@
 # Optional Windows viewer
 
-Inherited WPF/WebView2 source is retained for later use. The primary target is the VM engine plus HA companion. No compiled installer or user profile was copied.
+Media Wall Display is a Windows x64 desktop viewer for an existing Media Wall screen. It uses WebView2 and opens the screen with display-only access.
 
-Build with scripts/Build-Desktop.ps1 and the .NET 10 SDK. The viewer uses WebView2 and display-only VM access. Native input, protocol launch, installation, DPI and uninstall acceptance remain separate from API/browser checks.
+## Install and open a display
 
+1. Sign in to Media Wall on the Windows computer you want to use. Select **Manage → Displays** and set up a screen if needed.
+2. Go to **Maintenance → Advanced settings**. On the screen’s card, click **Open display window**. The first launch opens installation help. You can also open it from **Edit and options → Installation help**.
+3. If the server offers the Windows installer, download and run it. Once installed, click **Installed — open display** in the same browser.
 
-The local build helper publishes a self-contained win-x64 executable, runs its non-GUI self-test and copies it to ignored service/downloads/MediaWallDisplay-Setup.exe. The renamed executable opens its built-in per-user installer. No standalone Inno Setup compiler is needed. Building does not install the application. Docker permits only this exact generated executable in its runtime image; source bundles still exclude binaries. Admin shows download availability from authenticated status. Installation, WebView2 rendering and native/protocol acceptance remain user checks.
+If the installer is unavailable or Windows does not open the viewer, select **Open in browser** on the display card. On a different computer, use the server’s network address. A link created at localhost or 127.0.0.1 points back to the computer that opens it.
+
+## Build the installer
+
+On a Windows x64 development machine with the .NET 10 SDK, run this from the repository root:
+
+~~~powershell
+.\scripts\Build-Desktop.ps1
+~~~
+
+The helper publishes a self-contained executable, runs its non-GUI self-test, and writes the per-user installer to the ignored path service/downloads/MediaWallDisplay-Setup.exe. The build does not install the viewer on your computer.
+
+Build the Docker image after generating the installer to make it available from the server. Docker includes only that specific generated executable. Native source release bundles exclude the installer. Advanced settings reports whether the running server can provide the download.
+
+The build self-test covers security and window preferences. Windows installation, WebView2 rendering, DPI, protocol launch, and uninstall require separate acceptance on Windows.
+
+See [onboarding](../docs/onboarding.md) for display setup and the [documentation index](../docs/README.md) for engine operation.
