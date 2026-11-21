@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import io
 import json
 import tempfile
@@ -17,8 +18,8 @@ class MenuParityTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.settings = SettingsStore(temp.name)
-        self.settings.create_admin(self.settings.setup_code_for_startup(), 'admin', 'menu-test-password')
+        self.settings = legacy_store(temp.name)
+        self.settings.create_admin('admin', 'menu-test-password')
         config = self.settings.snapshot()
         config['service'].update(overlay_seconds=7, source_rotation_seconds=23,
                                  watercan_display_seconds=12, weather_display_seconds=47)

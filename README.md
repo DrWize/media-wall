@@ -1,29 +1,75 @@
 # Media Wall Platform
 
-A separate project for a media-first display service on its own Debian VM, with a companion Home Assistant integration.
+<img src="service/app_icons/icon-192.png" width="80" height="80" alt="Media Wall icon">
 
-Created 2026-10-09 from the current `esp32-nowplaying` working tree. Reusable service/viewer code, tests, native deployment scripts and optional desktop/panel source are included. No production credentials, settings, runtime data, Git history or remote were imported. See [reuse provenance](docs/reuse.md).
+Media-first displays for browsers, tablets and optional Windows/ESP32 clients, powered by Home Assistant. The engine runs separately from Home Assistant, in Docker, with native Proxmox LXC deployment planned. Provider credentials and artwork matching stay on the backend.
 
-## Current status
+Current source version: **1.4.0**. Docker images and native release bundles record their build timestamp in UTC. The admin footer displays it in Europe/Stockholm time with CET or CEST.
 
-The inherited Python engine, authenticated Admin, Web viewers, provider enrichment and optional Plants/Weather/native panel modules are real source code. The existing Admin remains the development interface. **The new guided onboarding and Home Assistant companion are specified, not implemented.** This project is not deployed to its VM or connected to production devices. An isolated local [first-run test instance](docs/manual-testing.md) is available for account and connection testing.
+## Planned work
 
-## Product direction
+Application upgrade/recovery helpers now have isolated test coverage; other roadmap features remain pending. Docker remains primary for development, testing and distribution. Native Proxmox LXC under systemd is the eventual production target, pending installation/reboot/recovery acceptance. Debian OS updates and Proxmox maintenance are outside scope.
 
-- Media first: connect HA, choose players, improve artwork, add a display, preview and start.
-- Setup and onboarding are English only; no setup-language selector.
-- TMDB and Plex enrich media; native artwork remains usable without either.
-- Weather and Plants are optional bonuses offered after the first media display works.
-- Homes and rooms organize independently selectable players and displays. Initially connect one HA server.
-- Suggest a display's room players, then allow explicit customization.
-- Weather places are independent of homes/rooms; display clock timezone is independent of forecast timezone.
-- The engine runs on its own VM. The HA companion supplies setup/access and a shared-renderer dashboard card; it does not host the engine.
+The [1.3 roadmap](TODO.md#13-roadmap) covers application updates and rollback, local linting and GitHub checks, a shared transparent-PNG logo library with separate TV4/TV4 Play/SVT/SVT Play identities, and private recently played media history with posters and album artwork. Current uploads are JPG-only and no media-history view is included yet.
 
-Read [architecture](docs/architecture.md), [onboarding](docs/onboarding.md), [text mockup](docs/onboarding-mockup.txt), [VM installation](docs/vm-installation.md), [HA workstream](integrations/home_assistant/README.md), [verification](docs/verification.md) and the ordered [TODO](TODO.md).
+## What is included
 
-## Local verification
+- English account creation and four permanent tabs: **Base setup**, **Connections**, **Homes & rooms**, and **Displays**. Advanced settings remain available.
+- One Home Assistant connection, multiple organizational homes/rooms, guided player discovery and playback confirmation, and independent display assignments.
+- Shared media rendering, optional TMDB/Plex enrichment and JPG channel/app logo fallback. Native artwork works without those optional providers.
+- Optional Plants and Weather per display, including Home Assistant weather selection and an independent display clock timezone.
+- Display-scoped access links, server-side credentials, session authentication, CSRF protection and access revocation.
+- An initial Home Assistant companion and shared-renderer dashboard card. It is separate from the engine and is not yet published through HACS.
 
-Create a new environment rather than copying another project's environment:
+## Start with Docker
+
+Install Git and Docker with Compose (Docker Desktop on Windows). Access to this private repository is required. Home Assistant is needed for live media; MQTT is only required for ESP32 targets. Node.js is used for development checks, not by the running service.
+
+```sh
+git clone https://github.com/DrWize/media-wall.git
+cd media-wall
+docker compose -f deploy/docker/compose.yaml up -d --build
+```
+
+Open **http://127.0.0.1:8084/login**, create an administrator account, and continue through Base setup → Connections → Homes & rooms → Displays. Add a screen using Name → Room → Media → Preview and create. No setup code or copied configuration is required.
+
+This command starts **preview mode**: background Home Assistant/MQTT workers are stopped. Draft previews can still read configured providers on request. For an entirely isolated trial, use synthetic data and leave real connections empty.
+
+After configuring your connections and reviewing the display targets, enable live operation:
+
+```sh
+docker compose -f deploy/docker/compose.yaml -f deploy/docker/compose.live.yaml up -d --build
+```
+
+On Windows, `./media-wall-start.ps1` starts preview mode for an unmanaged install; `./media-wall-start.ps1 -Live` enables live operation. After a managed upgrade, it retains the pinned image and current mode; use `-Preview` to explicitly return to preview. Running the base Compose configuration alone returns to preview and bypasses any lifecycle image pin.
+
+The supplied configuration binds only to this computer at `127.0.0.1:8084`. Remote access needs a separately reviewed deployment/network configuration. See [Docker operation](docs/docker-preview.md) and [native VM installation](docs/vm-installation.md). For native guests, use the [scripted update workflow](docs/upgrades.md#scripted-native-updates).
+
+## Displays and optional companion
+
+Create browser/tablet displays from **Displays**, then open their display-scoped links. The Windows viewer and ESP32 assets are optional; see the [desktop guide](desktop/README.md) and [architecture](docs/architecture.md). Built Windows installers are not committed: the authenticated download is available only when an installer has been built and included in the image.
+
+The [Home Assistant companion guide](integrations/home_assistant/README.md) explains how to build its runtime package and pair a display. The package includes generated shared assets; copying the source directory alone is insufficient. HACS will distribute the companion, not the engine. Companion browser/editor acceptance and HACS publication remain pending.
+
+## Data, backups and updates
+
+The admin **Updates & recovery** screen offers one-click installation of prepared updates, complete backups and recovery from a selected backup. A separate host worker keeps operations running through application restarts. Follow the [one-time host setup](docs/upgrades.md#one-click-admin-maintenance) for Docker or native LXC; existing installations need this bootstrap before the GUI controls become available.
+
+Docker stores accounts, sessions, settings and cached data in `.local/docker-preview/data`, mounted at `/data`. Keep this directory private. Container recreation retains it.
+
+Follow the [application upgrade and recovery guide](docs/upgrades.md) for staged upgrades, HTTP health checks and rollback with matching data. Build a distinct reviewed image first; the helper backs up stopped data and restores the previous image/data on failed activation. Routine start/stop helpers retain the pinned image after a managed upgrade.
+
+For an independent manual backup, stop this project's container and make a private copy of that entire directory:
+
+```sh
+docker compose -f deploy/docker/compose.yaml stop preview
+```
+
+After copying stopped data to a private backup location outside Git, restart with the same deployment configuration and mode. Restore data only while stopped. Never commit backups, credentials, sessions or runtime state. This repository does not provide an upgrade procedure for the retired `docker/compose.yml` installation.
+
+## Development and verification
+
+Create a project-local Python 3.14 environment and install dependencies:
 
 ```powershell
 py -3.14 -m venv .venv
@@ -32,16 +78,12 @@ py -3.14 -m venv .venv
 Get-ChildItem tests -Filter 'test_*.js' | ForEach-Object { node $_.FullName; if ($LASTEXITCODE) { throw "Failed: $($_.Name)" } }
 ```
 
-Optional legacy HA-reference tests require explicitly configured `MEDIA_WALL_TEST_HA_ROOT`. Node is for validation, not service runtime.
+Optional legacy Home Assistant-reference tests require an explicitly configured `MEDIA_WALL_TEST_HA_ROOT`. Normal checks use isolated fixtures and must not depend on production services.
 
-## Isolated preview
+See [verification evidence](docs/verification.md), [the roadmap](TODO.md), [onboarding](docs/onboarding.md) and [reuse provenance](docs/reuse.md). Automated checks, prior browser evidence and physical-device acceptance are recorded separately. Native VM/systemd and remaining companion UI acceptance are not claimed complete.
 
-```powershell
-.\.venv\Scripts\python.exe -m service.app --config config/vm-web.example.yaml --data .local/preview --preview-only --web-host 127.0.0.1 --web-port 8081
-```
+For a native LXC/VM installation with a forgotten administrator password, run `sudo media-wall-reset-admin` from its console or over SSH, then create a new account at `/login`. The reset retains connections, displays and media settings.
 
-Open `http://127.0.0.1:8081/admin` and use the one-time setup code printed privately. Preview never starts HA/MQTT workers. New onboarding/integration acceptance remains on the TODO.
+## Repository and attribution
 
-## Publication
-
-Local Git repository with no remote. Public/HACS publication and a project license decision are future work. Retain bundled third-party licenses and attribution. HACS will install the HA companion, not the VM service.
+This repository contains Media Wall Platform 1.4.0. The 1.2.0 source replacement retained the earlier Git history. It reuses the original engine and renderer; provenance is recorded in [the reuse manifest](docs/reuse-manifest.json). Retain bundled third-party licenses and attribution. A project-wide license decision and public/HACS distribution remain future work.

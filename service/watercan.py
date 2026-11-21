@@ -1,5 +1,6 @@
 """Read-only plant discovery, normalized state and bounded thumbnail caching."""
 from __future__ import annotations
+from service.settings import display_feature_enabled
 import copy
 import hashlib
 import io
@@ -269,6 +270,9 @@ class PlantWorker:
 
     def download_photos(self, rows, by_entity, ha, success):
         for row in rows:
+            displays = self.settings.snapshot().get('displays')
+            if displays is not None and not any(display_feature_enabled(d, 'plants') for d in displays):
+                return
             if self.stop.is_set():
                 break
             picture = by_entity[row['entity_id']]['attributes'].get('entity_picture')
@@ -298,7 +302,8 @@ class PlantWorker:
             except queue.Empty:
                 continue
             try:
-                self.download_photos(*job)
+                if any(display_feature_enabled(d, 'plants') for d in self.settings.snapshot()['displays']):
+                    self.download_photos(*job)
             except (requests.RequestException, OSError, ValueError, TypeError):
                 pass
 
@@ -323,6 +328,9 @@ class PlantWorker:
     def _run(self):
         while not self.stop.is_set():
             self.wake.clear()
+            if not any(display_feature_enabled(d, 'plants') for d in self.settings.snapshot()['displays']):
+                self.wake.wait(1)
+                continue
             started = time.monotonic()
             interval = self.poll_cycle()
             self.wake.wait(max(0, started + interval - time.monotonic()))

@@ -1,0 +1,22 @@
+name: media-wall-platform-preview
+services:
+  preview:
+    image: media-wall-platform:1.4.0
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    ports:
+      - "127.0.0.1:8084:8080"
+    volumes:
+      - ../../.local/docker-preview/data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 1.0
+    restart: unless-stopped

@@ -1,76 +1,94 @@
-MEDIA WALL - ENGLISH-ONLY, MEDIA-FIRST SETUP
+MEDIA WALL - ACCOUNT AND FOUR PERMANENT SYSTEM TABS
 
-01 WELCOME
-Your music, movies and TV. On your screens.
-[Get started] [Connect existing server]
+WELCOME TO MEDIA WALL
+Create your account
+Username          [                    ]
+Password          [                    ]
+Confirm password  [                    ]
+[Create account]
 
-02 CONNECT
-Media Wall server: [address]
-Home Assistant: [address] [access token]
-[Installation guide] [Test connections]
-Connected. [Continue]
+1 BASE SETUP
+2 Connections
+3 Homes & rooms
+4 Displays
 
-03 FIND YOUR PLAYERS
-Living room: [x] Sonos Arc [x] Apple TV [x] HTPC
-Kitchen:     [x] Sonos Kitchen
-Bedroom:     [ ] Sonos Bedroom [ ] Apple TV Bedroom
-[Organize homes and rooms] [Continue]
+Set up your base
+Administrator: your chosen account
+Media Wall address: this server
+First home name: [My home]
+Home timezone: [Europe/Stockholm]
+Clock format: [24-hour / 12-hour]
+[Change administrator password]
+[Save and exit] [Next]
 
-04 LINK TV AUDIO
-Does your speaker also play your TV's sound?
-Apple TV -> [Sonos Arc]
-[x] These belong to the same TV setup
-This avoids showing the same playback twice.
-[Skip] [Continue]
+1 Base setup
+2 CONNECTIONS
+3 Homes & rooms
+4 Displays
 
-05 IMPROVE YOUR MEDIA ARTWORK
-Native artwork is ready to use.
-TMDB: Movie and series posters. [Set up] [Test]
-Plex: Artwork and playback details. [Connect Plex]
-Add these later if you prefer. Missing artwork uses a recognized
-service logo or useful playback information.
-[Continue]
+Connect your media
+Home Assistant: [Server address] [Access token]
+[Connect and discover players]
+[x] Kitchen Sonos                 Available
+[x] Living room Apple TV          Available
+[x] Living room Sonos             Unavailable
+Optional: TMDB / Plex / ESP32-MQTT [Connect] [Skip]
+[Back] [Save and exit] [Next]
 
-06 CREATE YOUR FIRST DISPLAY
-Name: [Kitchen wall screen]
-Home: [Home] Room: [Kitchen]
-Type: (x) Home Assistant dashboard ( ) Browser/tablet
-      ( ) Windows widget ( ) ESP32 panel
-[Continue]
+1 Base setup
+2 Connections
+3 HOMES & ROOMS
+4 Displays
 
-07 CHOOSE MEDIA FOR THIS DISPLAY
-Suggested: [x] Sonos Kitchen
-Also show: [ ] Sonos Arc [x] Living room Apple TV [ ] HTPC
-[ ] Automatically include new players in Kitchen
-Several active players: (x) Rotate automatically ( ) Manual selection
-[Customize] [Preview]
+Organize your devices
+Homes: [My home] [Timezone] [Add home]
+Rooms: [Kitchen] [Living room] [Add room]
+Players: [Name] [Home] [Room] [Device type]
+Unmatched devices: Unassigned
+TV audio: [TV player] -> [Speaker]
+[Confirm TV and speaker]
+[Back] [Save and exit] [Next]
 
-08 PREVIEW AND START
-Kitchen wall screen
-Media: Sonos Kitchen + Living room Apple TV
-[Live preview] [Sample preview]
-Players idle? Sample preview helps check the layout.
-[Back] [Create display]
+1 Base setup
+2 Connections
+3 Homes & rooms
+4 DISPLAYS
 
-09 YOUR MEDIA DISPLAY IS READY
-[Add to Home Assistant dashboard] [Open display]
-[Add another media display]
+Name -> Room -> Media -> Preview and create
+See add-screen-mockup.txt for the complete current interaction.
 
-Optional extras for this screen:
-Weather: Show a forecast while idle. [Add weather]
-Plants: Show selected plants while idle. [Add plants]
-[Finish]
+Players on this screen
+  Apple TV4 [Remove]
+  Sonos Arc [Remove]
+[+ Add another player]
 
-ADD WEATHER (OPTIONAL)
-[Search for a city/place] or [Choose HA weather]
-[Honolulu, Hawaii, United States]
-Save as: [Honolulu]
-Display clock: [Home time - Europe/Stockholm]
-Forecast uses destination-local time; the display clock stays on Home time.
-[Preview] [Save]
+Play something the way you normally would. Start your favourite show or
+some music using your usual app and device. Leave it playing, then check
+Home Assistant.
+[Check what is playing] [Choose a player manually]
 
-EVERYDAY
-[Displays] [Players] [Artwork connections] [Homes and rooms]
-Kitchen wall screen: [Open] [Edit media] [Duplicate] [More]
-Optional extras: Weather / Plants
-[Continue setup]
+Is this the player you want to add?
+[Artwork] Example movie - Plex - Apple TV4 - Living room - Playing
+[Yes, add this player] [Show other players] [Check again]
+
+[Preview ->] shows the existing shared live/sample renderer.
+[Create screen] saves the explicit player selection.
+
+YOUR MEDIA DISPLAY IS READY
+Display: [Kitchen screen / Living room screen]
+[Open display] [Edit display] [Add another display] [Open dashboard]
+All four tabs stay available. Base/Connections/Homes & rooms use [Save changes].
+Edit display uses [Save display] and keeps its existing private access link.
+Optional extras: [Add weather] [Add plants]
+HA companion and Windows installer instructions reflect availability.
+
+ADD WEATHER
+Choose HA weather: [Honolulu]
+Forecast place label: [Honolulu]
+Forecast timezone: [Pacific/Honolulu]
+Display clock stays in Europe/Stockholm.
+[Save weather]
+
+ADD PLANTS
+Enable the existing plant overview when HA plant entities are available.
+[Enable plants]

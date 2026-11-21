@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import copy
 import io
 import json
@@ -216,7 +217,7 @@ class PanelTests(unittest.TestCase):
 class AccessTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
-        self.settings=SettingsStore(self.temp.name);self.settings.create_admin(self.settings.setup_code_for_startup(),'admin','long-password-test')
+        self.settings=legacy_store(self.temp.name);self.settings.create_admin('admin','long-password-test')
         self.settings.update_from_public({'displays':[{'id':'webtest','type':'web','name':'Web','source_ids':None,'modules':['media','watercan']}]})
         self.live=LiveState();row=normalize(plant(1),1);row['thumbnail_version']='photo'
         self.live.watercan.publish([row],{'photo':placeholder()})

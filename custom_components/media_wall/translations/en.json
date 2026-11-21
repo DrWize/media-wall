@@ -1,0 +1,33 @@
+{
+  "title": "Media Wall",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect a Media Wall display",
+        "description": "Create a display in Media Wall, choose Open display and copy its private display link. Paste it here. The engine must be reachable from this Home Assistant server.",
+        "data": {"display_link": "Private display link"}
+      },
+      "reconfigure": {
+        "title": "Reconnect this display",
+        "description": "Paste the current private link for the same display. To select a different display, add another Media Wall integration.",
+        "data": {"display_link": "Private display link"}
+      },
+      "reauth_confirm": {
+        "title": "Pair this display again",
+        "description": "The display link was replaced. Paste the new private link for this display.",
+        "data": {"display_link": "Private display link"}
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect. Check the private display link and engine address.",
+      "invalid_auth": "Display access expired or was replaced. Copy a new private display link.",
+      "incompatible_engine": "This engine version does not support the companion. Update the engine first."
+    },
+    "abort": {
+      "already_configured": "This display is already connected.",
+      "different_display": "This link belongs to a different display. Add another Media Wall integration.",
+      "reconfigure_successful": "Display connection updated.",
+      "reauth_successful": "Display paired again."
+    }
+  }
+}

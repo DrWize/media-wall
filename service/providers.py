@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from datetime import datetime, timezone
 import json
 import re
 import threading
@@ -52,7 +53,20 @@ def unique_tmdb_match(results, title, year=None, media_type=None):
     return matches[0] if len(matches) == 1 else None
 
 
+def plex_player_match(sessions, client_id):
+    """Client identity is explicit; never infer it from title or room names."""
+    if not client_id:
+        return None
+    matches = [item for item in sessions or []
+               if item.get('Player', {}).get('machineIdentifier') == client_id]
+    return matches[0] if len(matches) == 1 else None
+
+
 def plex_session_match(sessions, source):
+    client_id = source.get('plex_client_id')
+    if client_id:
+        item = plex_player_match(sessions, client_id)
+        sessions = [item] if item else []
     wanted = {normalized_title(source.get("title")), normalized_title(source.get("series_title")),
               normalized_title(source.get("episode_title"))} - {""}
     matches = []
@@ -114,6 +128,13 @@ class MetadataEnricher:
         except (OSError, ValueError):
             self.cache = {}
         self.plex_sessions = (0, [])
+        self.pause_path = Path(data_root) / 'plex-pause-state.json'
+        try:
+            saved = json.loads(self.pause_path.read_text(encoding='utf-8'))
+            self.plex_pauses = {key: value for key, value in saved.items()
+                                if isinstance(value, (int, float)) and not isinstance(value, bool)}
+        except (OSError, ValueError, TypeError, AttributeError):
+            self.plex_pauses = {}
 
     def _save_cache(self):
         temporary = self.path.with_suffix(".tmp")
@@ -133,6 +154,42 @@ class MetadataEnricher:
         sessions = response.json().get("MediaContainer", {}).get("Metadata", [])
         self.plex_sessions = (time.monotonic(), sessions)
         return sessions
+
+    def playback(self, client_id):
+        """Return a HA-shaped snapshot only for one explicitly mapped video client."""
+        item = plex_player_match(self._plex(), client_id)
+        if not item or item.get('type') not in ('movie', 'episode'):
+            return None
+        state = item.get('Player', {}).get('state')
+        if state not in ('playing', 'paused'):
+            return None
+        # Persist pause onset across worker/service restarts. Only confirmed
+        # playing clears it; changes to the title/session cannot reset expiry.
+        changed = False
+        if state == 'playing':
+            changed = self.plex_pauses.pop(client_id, None) is not None
+            since = time.time()
+        else:
+            since = self.plex_pauses.get(client_id)
+            if since is None:
+                since = self.plex_pauses[client_id] = time.time()
+                changed = True
+        if changed:
+            temporary = self.pause_path.with_suffix('.tmp')
+            temporary.write_text(json.dumps(self.plex_pauses), encoding='utf-8')
+            temporary.replace(self.pause_path)
+        details = _plex_metadata(item)
+        stamp = time.time() - max(0, time.monotonic() - self.plex_sessions[0])
+        attributes = {
+            'media_title': item.get('title'), 'media_content_type': details.get('media_type'),
+            'media_content_id': item.get('ratingKey'), 'media_series_title': details.get('series_title'),
+            'media_season': details.get('season'), 'media_episode': details.get('episode'),
+            'media_duration': details.get('duration'), 'media_position': details.get('position'),
+            'media_position_updated_at': datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
+            'app_name': 'Plex', 'source': 'Plex',
+        }
+        return ({'state': state, 'last_changed': datetime.fromtimestamp(since, timezone.utc).isoformat(),
+                 'attributes': attributes}, item)
 
     def _tmdb_details(self, source, external_ids):
         config = self.providers.get("tmdb", {})
@@ -184,12 +241,13 @@ class MetadataEnricher:
             result["year"] = date[:4]
         return {key: value for key, value in result.items() if value not in (None, "", [])}
 
-    def enrich(self, source):
+    def enrich(self, source, plex_item=None, plex_client_id=None):
         result = copy.deepcopy(source)
         normalize_prime_series(result)
         external_ids = []
         try:
-            plex = plex_session_match(self._plex(), source)
+            plex = plex_item if plex_item is not None else plex_session_match(
+                self._plex(), {**source, 'plex_client_id': plex_client_id})
             if plex:
                 details = _plex_metadata(plex)
                 external_ids = details.pop("external_ids", [])
@@ -198,6 +256,10 @@ class MetadataEnricher:
             pass
         cache_key = "v2|" + "|".join(str(result.get(key) or "") for key in
                                       ("media_type", "series_title", "title", "year"))
+        # A service name is branding, not evidence of a programme identity.
+        if (not external_ids and not result.get('series_title') and
+                ' '.join(str(result.get('title', '')).split()).casefold() in ('tv4', 'tv4 play')):
+            return result
         if result.get("media_type") not in ("movie", "tv") or not self.providers.get("tmdb", {}).get("token"):
             return result
         with self.lock:

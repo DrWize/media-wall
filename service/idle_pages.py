@@ -1,6 +1,8 @@
 """Native full-screen weather and independent idle rotation."""
+from service.settings import display_feature_enabled
 import json
 import time
+import textwrap
 from datetime import datetime
 from service.native_style import style_pages
 from service.native_menu import menu_objects
@@ -20,6 +22,22 @@ def geometry(width,height):
                 fx=18 if portrait else int(width*.39)+10, fw=width-36 if portrait else int(width*.61)-28,
                 hourly_y=285 if portrait else 134,daily_y=420 if portrait else 266,
                 daily_h=36 if portrait else 33, details_y=624 if portrait else 246)
+
+def detail_objects(width, height, count=6):
+    """Six reusable slots, compacted when the UV pair is hidden."""
+    g=geometry(width,height); columns=3 if g['portrait'] and count==6 else 2
+    cw=g['current_w']; gap=6; w=(cw-gap*(columns-1))//columns
+    objects=[]
+    for i in range(6):
+        x=18+(i%columns)*(w+gap); y=g['details_y']+(i//columns)*60
+        # Inactive slots stay within the canvas and are hidden at render time.
+        if i>=count: y=g['details_y']
+        objects += [{'page':4,'id':160+i,'obj':'obj','x':x,'y':y,'w':w,'h':58,'bg_color':'#243b51','bg_opa':150,'border_width':0,'radius':6,'click':0},
+                    label(170+i,x+6,y+2,w-12,24,10),label(180+i,x+6,y+26,w-12,30,10),
+                    label(190+i,x+6,y+44,w-12,12,10),
+                    {'page':4,'id':210+i,'obj':'img','x':x+w-28,'y':y+26,'w':24,'h':24,'click':0,'hidden':True}]
+    return objects
+
 
 def make_pages(width,height,watercan=True):
     g=geometry(width,height); cw=g['current_w']; fx=g['fx']; fw=g['fw']
@@ -45,19 +63,7 @@ def make_pages(width,height,watercan=True):
                   label(110+i,fx+90,y,42,27,16),label(120+i,fx+fw-107,y,42,27,16),
                   label(130+i,fx+fw-64,y,64,27,12),
                   {'page':4,'id':140+i,'obj':'obj','x':fx+134,'y':y+12,'w':max(12,fw-248),'h':5,'bg_color':'#98d9f0','radius':2,'border_width':0,'click':0}]
-    for i in range(5):
-        if g['portrait']:
-            columns=3 if i<3 else 2
-            col=i if i<3 else i-3
-            row=0 if i<3 else 1
-            x=18+col*(cw//columns+2); w=cw//columns-6
-        else:
-            col=0 if i==0 else (i-1)%2
-            row=0 if i==0 else 1+(i-1)//2
-            x=18+col*(cw//2+2); w=cw if i==0 else cw//2-6
-        y=g['details_y']+row*55
-        pages += [{'page':4,'id':160+i,'obj':'obj','x':x,'y':y,'w':w,'h':50,'bg_color':'#243b51','bg_opa':150,'border_width':0,'radius':6,'click':0},
-                  label(170+i,x+7,y+3,w-14,20,12),label(180+i,x+7,y+23,w-14,24,16)]
+    pages += detail_objects(width,height)
     pages += [label(30,18,height-30,width-36,25,12)] + menu_objects(4,width,height,watercan=watercan,weather=True)
     for item in pages:
         if item.get('id') in (1, 10, 11):
@@ -76,10 +82,15 @@ def weather_text(snapshot, now=None, settings=None, location=''):
         text.update({50+i:row.get('label','—'),80+i:fmt(row.get('temperature'),'°'),90+i:fmt(row.get('precipitation_probability'),'%')})
     for i in range(5):
         row=v['daily'][i] if i<len(v['daily']) else {}
-        text.update({20+i:row.get('label','—'),110+i:fmt(row.get('templow'),'°'),120+i:fmt(row.get('temperature'),'°'),130+i:fmt(row.get('precipitation'),' mm',1)})
-    details=[(w['wind'],fmt(snapshot.get('wind_speed'),'',1)+' / '+fmt(snapshot.get('wind_gust_speed'),' m/s',1)),
-             (w['humidity'],fmt(snapshot.get('humidity'),'%')),(w['uv'],fmt(snapshot.get('uv_index'),'',1)),(w['rain_today'],fmt(v['today'].get('precipitation'),' mm',1)),(w['rain_tomorrow'],fmt(v['tomorrow'].get('precipitation'),' mm',1))]
-    text.update({170+i:row[0] for i,row in enumerate(details)}); text.update({180+i:row[1] for i,row in enumerate(details)})
+        text.update({20+i:row.get('label','—'),110+i:fmt(row.get('templow'),'°'),120+i:fmt(row.get('temperature'),'°'),130+i:row.get('precipitation_display','—')})
+    for i in range(6):
+        card=v['details'][i] if i<len(v['details']) else dict(title='',value='',note='')
+        title=card['title']
+        if i>=2 and ' ' in title:
+            title='\n'.join(title.rsplit(' ',1))
+        text[170+i]=title
+        text[180+i]=card['value'] if card.get('numeric') else '\n'.join(textwrap.wrap(card['value'],18))
+        text[190+i]=card['note']
     return {key:value.replace('—','--') for key,value in text.items()}
 
 
@@ -126,8 +137,8 @@ class IdlePages:
 
     def navigate(self, display, direction, profile):
         pages = ([1] if self.owner.display_source(display) is not None else [])
-        if 'watercan' in display.get('modules', []): pages.append(3)
-        if display.get('idle_weather_entity'): pages.append(4)
+        if display_feature_enabled(display, 'plants'): pages.append(3)
+        if display_feature_enabled(display, 'weather'): pages.append(4)
         if not pages: return
         current = self.page(display)
         index = pages.index(current) if current in pages else (-1 if direction > 0 else 0)
@@ -138,8 +149,8 @@ class IdlePages:
         self.owner.show_overlay(display, False)
 
     def tick(self, display, source, profile):
-        plants_enabled = 'watercan' in display.get('modules', [])
-        weather_enabled = bool(display.get('idle_weather_entity'))
+        plants_enabled = display_feature_enabled(display, 'plants')
+        weather_enabled = display_feature_enabled(display, 'weather')
         if not (plants_enabled or weather_enabled):
             return
         view = self.view(display)
@@ -163,8 +174,8 @@ class IdlePages:
             self.select(display, 3 if self.active(display) else 4, profile)
 
     def event(self, display, topic):
-        weather_enabled = bool(display.get('idle_weather_entity'))
-        plants_enabled = 'watercan' in display.get('modules', [])
+        weather_enabled = display_feature_enabled(display, 'weather')
+        plants_enabled = display_feature_enabled(display, 'plants')
         if not (weather_enabled or plants_enabled):
             return False
         event = topic.rsplit('/', 1)[-1]
@@ -188,7 +199,7 @@ class IdlePages:
             self.owner.show_overlay(display, True, page=self.page(display))
         elif event == 'p3b60' or (event == 'p4b60' and weather_enabled):
             source = self.owner.display_source(display)
-            self.select(display, 1 if source else 3 if 'watercan' in display.get('modules', []) else 4, profile)
+            self.select(display, 1 if source else 3 if display_feature_enabled(display, 'plants') else 4, profile)
             if source:
                 self.owner.render(display, source, profile)
             self.owner.show_overlay(display, True, page=self.page(display))
@@ -205,7 +216,9 @@ class IdlePages:
         if not self.active(display):
             return
         snapshot=self.state.snapshot(display['idle_weather_entity'])
-        settings=self.owner.config.get('weather',{})
+        settings={**self.owner.config.get('weather',{}), 'clock_timezone': display.get('clock_timezone', 'Europe/Stockholm')}
+        if display.get('weather_timezone'):
+            settings['forecast_timezone'] = display['weather_timezone']
         v=present(snapshot,settings,display.get('weather_location_name',''))
         text=weather_text(snapshot,settings=settings,location=display.get('weather_location_name',''))
         desired={(key,'text'):value for key,value in text.items()}
@@ -213,6 +226,24 @@ class IdlePages:
         icons={40:v['icon']+'-112'}
         icons.update({70+i:(v['hourly'][i]['icon'] if i<len(v['hourly']) else 'unknown')+'-40' for i in range(6)})
         icons.update({100+i:(v['daily'][i]['icon'] if i<len(v['daily']) else 'unknown')+'-24' for i in range(5)})
+        cards=v['details']
+        for obj in detail_objects(profile['width'],profile['height'],len(cards)):
+            key=obj['id']; slot=key%10
+            visible=slot<len(cards)
+            for prop in ('x','y','w','h'):
+                desired[(key,prop)]=obj[prop]
+            desired[(key,'hidden')]=not visible
+            if 190<=key<196:
+                desired[(key,'hidden')]=not visible or not cards[slot]['note']
+            if 180<=key<186 and visible:
+                card=cards[slot]
+                desired[(key,'text_font')]=14 if card['numeric'] else 10
+                desired[(key,'h')]=18 if card['numeric'] else 30
+                desired[(key,'w')]=obj['w']-(26 if card['icon'] else 0)
+            if 210<=key<216:
+                desired[(key,'hidden')]=True
+                if visible and cards[slot]['icon']:
+                    icons[key]=cards[slot]['icon']+'-24'
         assets=self.assets.setdefault(display['name'],WeatherAssets(display['url']))
         paths=assets.request(icons.values())
         for key,name in icons.items():

@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import copy
 from datetime import datetime
 import tempfile
@@ -89,7 +90,7 @@ class WeatherTests(unittest.TestCase):
         worker = DisplayService.__new__(DisplayService)
         worker.upload = Mock(); worker.command = Mock(); worker.watercan_panel = Mock()
         worker.idle_pages = Mock(); worker.watercan_panel.active.return_value = False
-        from test_sd_storage import Card
+        from tests.test_sd_storage import Card
         worker.session = Card()
         worker.deploy_layout({'name': 'Panel', 'url': 'http://panel', 'modules': ['media', 'watercan'], 'idle_weather_entity': 'weather.home'},
                              {'width': 480, 'height': 800})
@@ -117,6 +118,25 @@ class IdlePagesTests(unittest.TestCase):
 
     def tick(self, source=None):
         self.idle.tick(self.display, source, self.profile)
+
+    def test_disabled_extras_are_skipped_without_losing_assignments(self):
+        self.display['plants_enabled'] = False
+        self.tick()
+        self.assertEqual(self.idle.page(self.display), 4)
+        self.now = 60
+        self.tick()
+        self.assertEqual(self.idle.page(self.display), 4)
+        self.assertIn('watercan', self.display['modules'])
+        self.display.update(plants_enabled=True, weather_enabled=False)
+        self.idle = IdlePages(self.owner, self.owner.live_state.weather, lambda: self.now)
+        self.tick()
+        self.assertEqual(self.idle.page(self.display), 3)
+        self.now = 120
+        self.tick()
+        self.assertEqual(self.idle.page(self.display), 3)
+        self.assertEqual(self.display['idle_weather_entity'], 'weather.home')
+        self.tick({'state': 'playing'})
+        self.assertEqual(self.idle.page(self.display), 1)
 
     def test_idle_rotation_boundaries_and_immediate_resume(self):
         self.tick(); self.assertEqual(self.idle.page(self.display), 3)
@@ -235,9 +255,9 @@ class IdlePagesTests(unittest.TestCase):
 class IdleSettingsTests(unittest.TestCase):
     def test_save_reload_and_reject_invalid_combinations(self):
         with tempfile.TemporaryDirectory() as root:
-            store = SettingsStore(root)
+            store = legacy_store(root)
             store.update_from_public({'display': {'modules': ['media', 'watercan'], 'idle_weather_entity': 'weather.home'}})
-            self.assertEqual(SettingsStore(root).public()['display']['idle_weather_entity'], 'weather.home')
+            self.assertEqual(legacy_store(root).public()['display']['idle_weather_entity'], 'weather.home')
             store.update_from_public({'display':{'modules':['media']}})
             for patch in [{'idle_weather_entity': 'sensor.home'}, {'idle_weather_entity': '../weather.home'}]:
                 with self.assertRaises(ValueError): store.update_from_public({'display': patch})

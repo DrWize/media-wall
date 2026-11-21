@@ -10,4 +10,6 @@ Excluded: old Git history/remotes, .local/.venv, private device/service config, 
 
 Future reuse is an explicit reviewed change, not a runtime link to the old project. No project distribution license is invented; decide licensing before publication and preserve third-party notices.
 
+The manifest's project_changes section records independent project additions and reuse after bootstrap. Original source/initial hashes are retained rather than rewritten to match later features. VM source bundles include a separate release-manifest.json containing the exact packaged file hashes after Linux text normalization.
+
 Bootstrap adjustments: disable automatic live HA-share reference tests and the legacy prototype's mounted-share default, add a Web-only VM example, replace desktop README with project-specific status and add guides/git exclusions.

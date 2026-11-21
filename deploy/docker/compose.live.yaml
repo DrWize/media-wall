@@ -1,0 +1,5 @@
+# Opt-in live playback on the explicitly authorized local Docker target.
+# Use together with compose.yaml; retains loopback-only networking and /data.
+services:
+  preview:
+    command: ["python", "-m", "service.app", "--config", "/app/config/vm-web.example.yaml", "--data", "/data", "--web-host", "0.0.0.0", "--web-port", "8080"]

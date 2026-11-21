@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import tempfile
 import unittest
 import requests
@@ -11,8 +12,8 @@ class TimingAPITests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.settings = SettingsStore(self.temp.name)
-        self.settings.create_admin(self.settings.setup_code_for_startup(), 'admin', 'long-password-test')
+        self.settings = legacy_store(self.temp.name)
+        self.settings.create_admin('admin', 'long-password-test')
         self.settings.update_from_public({'displays': [{'id': 'test', 'type': 'web', 'name': 'Test'}]})
         self.server = start_preview(port=0, host='127.0.0.1', settings=self.settings)
         self.addCleanup(self.server.server_close)

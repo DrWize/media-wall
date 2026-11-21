@@ -1,0 +1,41 @@
+/* Shared by setup and Advanced settings; scoped away from navigation footers. */
+footer.project-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px 32px;
+  width: 100%;
+  max-width: 980px;
+  margin: 24px auto;
+  padding: 20px 0 0;
+  border-top: 1px solid #34445b;
+  color: #a7b8ca;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.project-footer .project-identity,
+.project-footer .project-release { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.project-footer .project-name { color: #eaf0f7; font-size: 15px; font-weight: 600; }
+.project-footer .project-author,
+.project-footer .project-build { font-size: 12px; overflow-wrap: anywhere; }
+.project-footer .project-version { color: #cbd7e4; }
+.project-footer .project-github {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #cbd7e4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.project-footer .project-github svg { width: 16px; height: 16px; flex: none; }
+.project-footer .project-github:hover { color: #fff; background: #ffffff08; border-color: #44546a; }
+.project-footer .project-github:focus-visible { outline: 2px solid #89c9ff; outline-offset: 3px; }
+.wizard .project-footer { margin: 20px 0 0; }
+@media (max-width: 600px) {
+  footer.project-footer { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .project-footer .project-github { justify-self: start; margin-left: -10px; }
+}

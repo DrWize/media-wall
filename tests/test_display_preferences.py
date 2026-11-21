@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import tempfile
 import unittest
 from unittest.mock import Mock
@@ -19,8 +20,8 @@ class PreferenceAPITests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.store = SettingsStore(directory.name)
-        self.store.create_admin(self.store.new_setup_code(), 'api-user', 'test-api-password')
+        self.store = legacy_store(directory.name)
+        self.store.create_admin('api-user', 'test-api-password')
         self.server = start_preview(0, '127.0.0.1', settings=self.store, live_state=LiveState())
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -41,7 +42,7 @@ class PreferenceAPITests(unittest.TestCase):
         self.assertEqual((preview['menu_interaction'], preview['gear_visibility']), ('tap_menu', 'always'))
         self.assertEqual((preview['menu_timeout_seconds'], preview['source_rotation_seconds']), (7, 23))
         self.assertEqual((preview['watercan_display_seconds'], preview['weather_display_seconds']), (12, 47))
-        after = SettingsStore(self.store.root).snapshot()
+        after = legacy_store(self.store.root).snapshot()
         for section in ('connections', 'displays', 'media', 'admin'):
             self.assertEqual(after[section], before[section])
         self.assertEqual(after['plants'], public['plants'])

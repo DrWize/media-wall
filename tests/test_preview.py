@@ -1,5 +1,7 @@
 import io
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch, Mock
 from urllib.error import HTTPError
 from urllib.request import urlopen, Request
@@ -7,12 +9,17 @@ import json
 from PIL import Image
 from service.media import select_source
 from service.web import start_preview, SOURCES
+from service.timing import TimingLog
 
 
 class PreviewTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = start_preview(0, '127.0.0.1')
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.timing_log = TimingLog(Path(cls.temp.name))
+        cls.addClassCleanup(cls.timing_log.close)
+        cls.server = start_preview(0, '127.0.0.1', timing_log=cls.timing_log)
         cls.url = 'http://127.0.0.1:' + str(cls.server.server_port)
 
     @classmethod

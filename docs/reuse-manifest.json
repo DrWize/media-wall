@@ -12,6 +12,539 @@
     "production operation history",
     "root SSH setup helper"
   ],
+  "project_changes": [
+    {
+      "recorded": "2026-11-21",
+      "summary": "Stream native backup downloads and verified re-imports through the existing web admin and isolated host maintenance worker.",
+      "reused_paths": ["service/maintenance.py", "service/web.py", "scripts/maintenance-worker.py", "deploy/native/validate-backup.py"],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-21",
+      "summary": "Correct the storage preflight for standalone native backup while retaining update and restore recovery headroom.",
+      "reused_paths": ["scripts/maintenance-worker.py", "deploy/native/backup.sh", "tests/test_maintenance.py"],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-21",
+      "summary": "Run native host maintenance bootstrap and verify the web bridge after successful SSH updates while retaining existing worker data.",
+      "reused_paths": [
+        "scripts/install-maintenance.py",
+        "scripts/lxc_deploy_remote.py",
+        "scripts/update-lxc.py",
+        "deploy/native/media-wall-maintenance.service"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-21",
+      "summary": "Filter staged releases using existing deployment receipts and rebuild the older candidate with the current native installer.",
+      "reused_paths": [
+        "scripts/build-release.py",
+        "scripts/lxc_inventory.py",
+        "scripts/update-lxc.py",
+        "scripts/lxc_deploy_remote.py",
+        "deploy/native/install.sh"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-21",
+      "summary": "Configurable Windows updater destination, address-bound pending state, race-safe job status and safety snapshot validation before restore.",
+      "reused_paths": [
+        "scripts/update-lxc.py",
+        "scripts/update-lxc.ps1",
+        "scripts/lxc_deploy_remote.py",
+        "deploy/native/rollback.sh",
+        "deploy/native/validate-backup.py",
+        "tests/test_lxc_update.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-20",
+      "summary": "Selectable .97 versions: numbered package/backup menu, read-only live inventory and snapshot restore with safety backup for switching back. Reuses source validation, detached deployment jobs and native rollback; blocks known previous releases and lower application versions from direct installation over newer data.",
+      "reused_paths": [
+        "scripts/update-lxc.py",
+        "scripts/update-lxc.ps1",
+        "scripts/lxc_deploy_remote.py",
+        "scripts/lxc_release.py",
+        "deploy/native/rollback.sh",
+        "deploy/native/validate-backup.py"
+      ],
+      "new_paths": [
+        "scripts/lxc_inventory.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-20",
+      "summary": "Repeatable fixed-target .97 deployment with a PowerShell entry point and double-click launcher. Reuse native staging/tests, backup, upgrade, rollback and HTTP checks; add safe manifest extraction, immutable package selection, detached systemd jobs, receipts and operation locks.",
+      "reused_paths": [
+        "scripts/build-release.py",
+        "scripts/check-health.py",
+        "deploy/native/install.sh",
+        "deploy/native/update.sh",
+        "deploy/native/upgrade.sh",
+        "deploy/native/backup.sh",
+        "deploy/native/rollback.sh"
+      ],
+      "new_paths": [
+        "scripts/update-lxc.ps1",
+        "scripts/update-lxc.py",
+        "scripts/lxc_deploy_remote.py",
+        "scripts/lxc_inventory.py",
+        "scripts/lxc_release.py",
+        "update-lxc.cmd",
+        "tests/test_lxc_update.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-20",
+      "summary": "One-click admin maintenance backed by an independent host worker. Reuse existing admin session/CSRF, Docker/native lifecycle, complete backups and health verification. Add prepared-release integrity registration, durable requests/progress, interrupted-operation blocking, Docker standalone backups and packaged host setup.",
+      "reused_paths": [
+        "service/web.py",
+        "scripts/docker-lifecycle.py",
+        "scripts/check-health.py",
+        "deploy/native/backup.sh",
+        "deploy/native/upgrade.sh",
+        "deploy/native/rollback.sh",
+        "deploy/native/validate-backup.py"
+      ],
+      "new_paths": [
+        "service/maintenance.py",
+        "service/maintenance.html",
+        "service/maintenance.css",
+        "service/maintenance.js",
+        "scripts/maintenance-worker.py",
+        "scripts/install-maintenance.py",
+        "deploy/native/media-wall-maintenance.service",
+        "deploy/docker/install-maintenance-task.ps1",
+        "tests/test_maintenance.py",
+        "scripts/verify-maintenance.py",
+        "scripts/verify-maintenance-browser.cjs"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-20",
+      "summary": "Reconcile published room-grouped setup and plain-HTTP identifier fixes from local publication checkout b7d38d0 before packaging weather/lifecycle candidate. Reuse existing discovery, setup and regression tests.",
+      "reused_paths": [
+        "service/device-picker.js",
+        "service/onboarding.py",
+        "service/screen-setup.js",
+        "service/setup.css",
+        "service/setup.js",
+        "tests/test_device_picker.js",
+        "tests/test_onboarding.py",
+        "tests/test_screen_setup.js"
+      ],
+      "new_paths": [],
+      "evidence": "docs/release-candidate-20261120.md"
+    },
+    {
+      "recorded": "2026-11-19",
+      "summary": "Complete interrupted bilingual snow/UV details using shared weather normalization, backend hourly snow summaries and existing browser/native renderers. Repair compact browser grid overlap; verify synthetic headless layouts and lifecycle recovery. Native hardware and real LXC acceptance remain separate.",
+      "reused_paths": [
+        "service/weather.py",
+        "service/weather_view.py",
+        "service/weather.js",
+        "service/weather.css",
+        "service/web.py",
+        "service/idle_pages.py",
+        "tests/test_weather_ui.js"
+      ],
+      "new_paths": [
+        "tests/test_weather_details.py",
+        "scripts/verify-weather-browser.cjs"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-18",
+      "summary": "Daily precipitation labels follow each forecast condition in English and Swedish. Reuse existing daily selection, amount normalization and weather icons; native cards use two-line labels. No API or settings changes.",
+      "reused_paths": [
+        "service/weather.js",
+        "service/weather_view.py",
+        "service/idle_pages.py",
+        "tests/test_weather_ui.js",
+        "tests/test_weather_plan.py"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-18",
+      "summary": "Application lifecycle: reuse native staging/backup/restore and existing public auth status/login for health checks; add matching-data recovery and Docker image/data transactions. Local synthetic evidence only; native LXC acceptance remains pending.",
+      "reused_paths": [
+        "deploy/native/backup.sh",
+        "deploy/native/rollback.sh",
+        "scripts/verify-native-recovery.py",
+        "media-wall-start.ps1",
+        "media-wall-stop.ps1"
+      ],
+      "new_paths": [
+        "deploy/native/upgrade.sh",
+        "scripts/check-health.py",
+        "scripts/docker-lifecycle.py",
+        "scripts/verify-docker-lifecycle.py",
+        "tests/test_lifecycle.py",
+        "docs/upgrades.md"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-17",
+      "summary": "Repair legacy administrator recreation and screen setup: recover completed installations with existing displays, normalize inherited playback types and keep visible wizard steps synchronized.",
+      "reused_paths": [
+        "service/settings.py",
+        "service/onboarding.py",
+        "service/screen-setup.js",
+        "tests/test_onboarding.py",
+        "tests/test_screen_setup_ui.js"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-17",
+      "summary": "Native SSH administrator reset command reuses the supported application reset path, preserves configuration and restores prior service state.",
+      "reused_paths": [
+        "service/app.py",
+        "service/settings.py",
+        "deploy/native/activate.sh",
+        "scripts/verify-native-recovery.py"
+      ],
+      "new_paths": [
+        "deploy/native/media-wall-reset-admin"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-17",
+      "summary": "1.3.0 roadmap/version update: Docker primary workflow, eventual native LXC lifecycle, correctness checks, shared logos and private media history remain planned. Reuse existing version/build-date and deployment infrastructure; no new feature APIs.",
+      "reused_paths": [
+        "service/version.py",
+        "deploy/docker/compose.yaml",
+        "deploy/native"
+      ],
+      "new_paths": [],
+      "evidence": "TODO.md"
+    },
+    {
+      "recorded": "2026-11-17",
+      "summary": "Replace DrWize/media-wall main source tree with Media Wall Platform 1.2.0 while retaining Git history. Reuse local engine, renderer, onboarding, companion, tests and deployment sources. Rewrite README for current setup and update publication guidance; exclude private runtime and generated installers.",
+      "reused_paths": [
+        "service",
+        "tests",
+        "deploy",
+        "custom_components",
+        "integrations",
+        "desktop",
+        "firmware"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-17",
+      "summary": "Local Docker release 1.2.0 reuses immutable image build timestamp and shared admin footer build-date rendering.",
+      "reused_paths": [
+        "service/version.py",
+        "service/web.py",
+        "deploy/docker/Dockerfile",
+        "deploy/docker/compose.yaml"
+      ],
+      "new_paths": [],
+      "evidence": "TODO.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Shared per-screen Plants/Weather lifecycle controls with retained disabled configuration and legacy defaults. Reuses settings/onboarding/display API, workers, viewer and native scheduling via one activation helper. Existing Windows build/self-test produces ignored installer with exact Docker packaging exception and authenticated availability. File/API/fixture validation only; no GUI, Windows install or production/hardware acceptance.",
+      "reused_paths": [
+        "service/settings.py",
+        "service/web.py",
+        "service/onboarding.py",
+        "service/setup.js",
+        "service/setup.html",
+        "service/settings.js",
+        "service/settings.html",
+        "service/screen-setup.js",
+        "service/app.py",
+        "service/weather.py",
+        "service/watercan.py",
+        "service/watercan_panel.py",
+        "service/idle_pages.py",
+        "scripts/Build-Desktop.ps1",
+        "tests/test_settings_ui.js",
+        "tests/test_weather_picker_ui.js",
+        "tests/test_onboarding.py",
+        "tests/test_idle_weather.py"
+      ],
+      "new_paths": [
+        "service/screen-extras.js",
+        "service/screen-extras.css",
+        "tests/test_screen_extras.py",
+        "tests/test_screen_extras.js"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Cleaner shared admin footer: Media Wall and DrWize/year, Version and unquoted Built date, decorative GitHub icon/link. Shared stylesheet replaces page-specific footer rules, with narrow stacking and hover/focus states. File inspection and focused footer regression only; user owns visual acceptance.",
+      "reused_paths": [
+        "service/setup.html",
+        "service/settings.html",
+        "service/setup.css",
+        "service/preview.css",
+        "service/web.py",
+        "tests/test_admin.py",
+        "service/version.py"
+      ],
+      "new_paths": [
+        "service/project-footer.css"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Admin footer adds DrWize, current Stockholm year, shared application version and quoted immutable Docker build date. Server renders metadata into existing templates; generated image metadata excluded from Git/build context. Focused API/date test and local Docker browser acceptance passed.",
+      "reused_paths": [
+        "service/version.py",
+        "service/web.py",
+        "service/setup.html",
+        "service/settings.html",
+        "service/setup.css",
+        "service/preview.css",
+        "deploy/docker/Dockerfile",
+        "tests/test_admin.py"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Admin setup and Advanced settings footers link to user-supplied GitHub repository. Existing templates/styles reused; new-tab link with noopener/noreferrer and keyboard focus. Local Docker browser href/visual acceptance; live override retained.",
+      "reused_paths": [
+        "service/setup.html",
+        "service/setup.css",
+        "service/settings.html",
+        "service/preview.css"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Shared web weather layout: upper-left location with smaller date below, centered clock, upper-right current conditions, five left-column details with humidity only in its card. Consolidated container CSS switches at 700px to stacked forecasts and three-plus-two details. Synthetic responsive and authorized local Docker browser acceptance; physical renderer unchanged.",
+      "reused_paths": [
+        "service/weather.js",
+        "service/weather.css",
+        "tests/test_weather_ui.js"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "User-authorized local Docker live testing on loopback 8084. Opt-in Compose command starts inherited background workers using existing private local settings; Web-only target checked, stopped-data backup created. Live API/artwork decode and actual HA weather dropdown browser evidence verified. Production configuration and hardware untouched.",
+      "reused_paths": [
+        "deploy/docker/compose.yaml",
+        "deploy/docker/Dockerfile",
+        "service/app.py",
+        "service/settings.js",
+        "media-wall-start.ps1"
+      ],
+      "new_paths": [
+        "deploy/docker/compose.live.yaml"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-13",
+      "summary": "Advanced settings weather dropdown reuses saved HA connection and display update API. Adds admin-only weather discovery, saved-selection preservation and refresh/error states. Filters screen save requests to editable fields to fix rejected public display metadata. Synthetic API/JS/browser verification only.",
+      "reused_paths": [
+        "service/settings.html",
+        "service/settings.js",
+        "service/web.py",
+        "tests/test_admin.py"
+      ],
+      "new_paths": [
+        "tests/test_weather_picker_ui.js"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-12",
+      "summary": "Guided player confirmation in screen setup replaces Video/Music UI with one explicit player list. Reuses HA playback scan, internal category storage, shared renderer and display security; manual fallback works without HA playback. Focused regression and isolated browser evidence recorded.",
+      "reused_paths": [
+        "service/screen-setup.js",
+        "service/setup.js",
+        "service/playback_probe.py",
+        "service/onboarding.py",
+        "tests/test_screen_setup.js"
+      ],
+      "new_paths": [
+        "tests/test_screen_setup_ui.js"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-12",
+      "summary": "Refined screen media selection into Active with stream, Active and Inactive groups across all rooms, with counts and inactive sources last. Existing HA probe, selection, credentials and shared playback engine are reused unchanged; JS regression and isolated browser evidence recorded.",
+      "reused_paths": [
+        "service/screen-setup.js",
+        "service/playback_probe.py",
+        "tests/test_screen_setup.js"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-12",
+      "summary": "Implemented approved four-step screen setup and shared read-only HA playback identification. Video/Music are display metadata; engine player types, provider matching and TV/speaker associations are preserved. Setup preview reuses the shared viewer markup/renderer. Isolated regression/browser evidence only; no production or hardware acceptance.",
+      "reused_paths": [
+        "service/onboarding.py",
+        "service/setup.js",
+        "service/setup.html",
+        "service/setup.css",
+        "service/settings.py",
+        "service/web.py",
+        "service/wall.html",
+        "service/renderer.js",
+        "service/display-menu.js"
+      ],
+      "new_paths": [
+        "service/screen-setup.js",
+        "service/playback_probe.py",
+        "service/setup-preview.css",
+        "tests/test_screen_setup.js",
+        "tests/test_playback_probe.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-12",
+      "summary": "Approved add-screen text design: Name, Room, multiple Video/Music players and Preview/create, with a shared read-only HA playback scan and manual selection. Supersedes the earlier room-first screen-creation proposal. Design only; UI/API/runtime implementation and acceptance remain pending.",
+      "reused_paths": [
+        "docs/onboarding-mockup.txt",
+        "docs/room-first-display-mockup.txt",
+        "docs/onboarding.md"
+      ],
+      "new_paths": [
+        "docs/add-screen-mockup.txt"
+      ],
+      "evidence": "TODO.md"
+    },
+    {
+      "recorded": "2026-10-11",
+      "summary": "Existing project account/onboarding and four-tab changes verified independently; original imported snapshot hashes remain historical provenance.",
+      "reused_paths": [
+        "service/app.py",
+        "service/auth.html",
+        "service/auth.js",
+        "service/settings.py",
+        "service/web.py"
+      ],
+      "new_paths": [
+        "service/onboarding.py",
+        "service/setup.html",
+        "service/setup.css",
+        "service/setup.js",
+        "tests/__init__.py",
+        "tests/fixtures.py",
+        "tests/test_onboarding.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-11",
+      "summary": "Project-local VM source bundling with private-file exclusions, Linux text normalization, per-file hashes and archive checksum. Native install/runtime acceptance remains pending.",
+      "reused_paths": [
+        "deploy/native/install.sh",
+        "deploy/native/media-wall.service",
+        "deploy/native/activate.sh",
+        "deploy/native/backup.sh",
+        "deploy/native/restore.sh"
+      ],
+      "new_paths": [
+        "scripts/build-release.py",
+        "tests/test_release.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-11",
+      "summary": "User-authorized isolated Docker Debian 13 preview using the inherited engine and renderer; preview test owns temporary timing logs for read-only Linux regression.",
+      "reused_paths": [
+        ".dockerignore",
+        "requirements-native.lock",
+        "service/app.py",
+        "service/web.py",
+        "tests/test_preview.py"
+      ],
+      "new_paths": [
+        "deploy/docker/Dockerfile",
+        "deploy/docker/compose.yaml",
+        "docs/docker-preview.md"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-10-11",
+      "summary": "Requested room-first Displays text mockup, using generalized Living room player labels. Design only; existing engine/UI/room and display settings unchanged.",
+      "reused_paths": [
+        "service/onboarding.py",
+        "docs/onboarding-mockup.txt"
+      ],
+      "new_paths": [
+        "docs/room-first-display-mockup.txt"
+      ],
+      "evidence": "TODO.md"
+    },
+    {
+      "recorded": "2026-10-11",
+      "summary": "Continued ordered sections 2-4 with isolated native recovery helper regression, clean-HA companion API acceptance/shared renderer extraction and private JPG channel/app logo fallback. Browser, native VM/systemd and real TV4 acceptance remain pending.",
+      "reused_paths": [
+        "deploy/native/activate.sh",
+        "deploy/native/backup.sh",
+        "deploy/native/restore.sh",
+        "deploy/native/install.sh",
+        "service/app.py",
+        "service/providers.py",
+        "service/settings.py",
+        "service/state.py",
+        "service/web.py",
+        "service/wall.js",
+        "service/wall.html",
+        "service/wall.css",
+        "service/display-menu.js",
+        "service/display-menu.css",
+        "service/display_menu.json",
+        "service/menu_assets.py",
+        "service/setup.js",
+        "service/setup.html"
+      ],
+      "new_paths": [
+        "deploy/native/validate-backup.py",
+        "scripts/verify-native-recovery.py",
+        "scripts/build-companion.py",
+        "scripts/companion-fixture.py",
+        "scripts/verify-ha-companion.py",
+        "custom_components/media_wall",
+        "service/renderer.js",
+        "service/channel_logos.py",
+        "service/channel-logos.js",
+        "tests/test_native_backup.py",
+        "tests/test_companion.py",
+        "tests/test_channel_logos.py",
+        "tests/test_channel_logos_ui.js",
+        "tests/test_renderer.js"
+      ],
+      "evidence": "docs/verification.md"
+    }
+  ],
   "files": [
     {
       "path": ".dockerignore",

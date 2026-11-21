@@ -2,7 +2,7 @@
 
 Read README.md and TODO.md first. This is independent of the production esp32-nowplaying checkout.
 
-- Target an own-VM engine plus HA companion. HACS distributes the companion, not the engine.
+- Use Docker for primary development, testing and distribution; target native Proxmox LXC with systemd for eventual production. Debian/Proxmox OS updates are outside scope. Maintain the separate HA companion. HACS distributes the companion, not the engine.
 - Reuse the engine and shared renderer; keep provider matching/artwork fallback logic in one backend.
 - Media is the core onboarding journey. Weather/Plants are bonuses after media success.
 - Setup UI/help/validation/errors are English only. Existing viewer localization is separate.

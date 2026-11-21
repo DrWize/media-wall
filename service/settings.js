@@ -31,6 +31,8 @@ function showSource(source) {
   selectedSource=source.id;currentSource=source;
   el('source-id').value=source.id;el('source-label').value=source.label;
   for(const slot of ['music','video'])renderPlayers('source-'+slot,source[slot]?.entity);
+  el('plex-client-id').value=source.video?.plex_client_id||'';
+  el('plex-client-id').disabled=!source.video;
   el('artwork-priority').value=source.video?.artwork_priority||'tmdb_first';
   el('music-artwork-priority').value=source.music?.music_artwork_priority||'album_first';
   el('remove-source').disabled=sources.length<=1;
@@ -43,8 +45,10 @@ function rememberSource() {
   for(const slot of ['music','video']) {
     const entity=el('source-'+slot).value,previous=source[slot];
     source[slot]=entity?{...(previous||{}),entity}:null;
-    if(previous?.entity!==entity&&source[slot])delete source[slot].kind;
+    if(previous?.entity!==entity&&source[slot]){delete source[slot].kind;delete source[slot].plex_client_id;}
+    if(slot==='video'&&previous?.entity!==entity)el('plex-client-id').value='';
   }
+  if(source.video)source.video.plex_client_id=el('plex-client-id').value.trim();
   if(source.video)source.video.artwork_priority=el('artwork-priority').value;
   if(source.music)source.music.music_artwork_priority=el('music-artwork-priority').value;
   for(const label of el('display-sources').children)if(label.children[0].value===oldId)label.children[0].value=source.id;
@@ -67,7 +71,7 @@ el('remove-source').onclick=()=>{
   if(sources.length<=1)return;
   rememberDisplay();sources=sources.filter(s=>s!==currentSource);showSource(sources[0]);renderSources();renderDisplaySources();markDirty();
 };
-let dirty=false,screenDirty=false,savedDisplayIds=new Set(),savedSources=[],screenDraft=null,screenMode='browser',launchTarget=null;
+let dirty=false,screenDirty=false,savedDisplayIds=new Set(),savedSources=[],screenDraft=null,screenMode='browser',launchTarget=null,screenExtras=null;
 function markDirty(event){if(event?.target?.id==='source-select')return;dirty=true;el('draft-status').textContent='Unsaved changes';}
 window.addEventListener('beforeunload',event=>{if(dirty||screenDirty){event.preventDefault();event.returnValue='';}});
 el('settings-form').addEventListener('input',markDirty);
@@ -107,11 +111,8 @@ function renderDisplaySources(){
 function rememberDisplay(){
   if(!screenDraft||el('screen-form').hidden)return;
   screenDraft.name=el('display-name').value.trim();
-  screenDraft.modules=el('display-watercan').checked?['media','watercan']:['media'];
+  if(screenExtras)Object.assign(screenDraft,screenExtras.collect());
   screenDraft.source_ids=el('display-source-mode').value==='all'?null:Array.from(el('display-sources').children).map(l=>l.children[0]).filter(i=>i.checked).map(i=>i.value);
-  const weather=el('display-idle-weather').value.trim();
-  if(weather||'idle_weather_entity' in screenDraft)screenDraft.idle_weather_entity=weather;
-  screenDraft.weather_location_name=el('display-weather-location').value.trim();
   if(screenDraft.type==='esp32'){
     screenDraft.url=el('display-url').value.trim();screenDraft.node=el('display-node').value.trim();screenDraft.preferred_orientation=el('display-orientation').value||null;
 
@@ -130,8 +131,9 @@ function editScreen(display,mode='browser'){
   el('screen-editor-title').textContent=display.id?'Edit '+display.name:'Add '+(mode==='desktop'?'desktop screen':display.type==='esp32'?'ESP32 panel':'browser screen');
   el('display-type').value=display.type;el('display-name').value=display.name;el('display-url').value=display.url||'';el('display-node').value=display.node||'';el('display-orientation').value=display.preferred_orientation||'';
   el('display-source-mode').value=display.source_ids==null?'all':'choose';
-  el('display-watercan').checked=(display.modules||[]).includes('watercan');
-  el('display-idle-weather').value=display.idle_weather_entity||'';el('display-weather-location').value=display.weather_location_name||'';
+  screenExtras?.destroy();
+  screenExtras=window.MediaWallScreenExtras.mount(el('screen-extras'),{display:screenDraft,
+    api:path=>api(path),changed:()=>{screenDirty=true;}});
   for(const id of ['display-error','display-sources-error','display-url-error','display-node-error','screen-save-status'])el(id).textContent='';
   el('save-screen').textContent=display.id?'Save screen':mode==='desktop'?'Create and open':'Create screen';renderDisplaySources();displayFields();el('display-name').focus();
 }
@@ -157,11 +159,15 @@ function acceptScreenSave(data){
   displays=data.displays.map(d=>({...d,source_ids:d.source_ids?.map(id=>renames.get(id)||id)??null}));savedDisplayIds=new Set(displays.map(d=>d.id));
   currentDisplay=displays.find(d=>d.id===data.display?.id)||displays.find(d=>d.id===currentDisplay?.id)||displays[0];renderDisplayCards();
 }
+function screenPayload(draft){
+  const editable=['name','type','node','url','source_ids','preferred_orientation','modules','plants_enabled','weather_enabled','idle_weather_entity','weather_location_name','home_id','room_id','follow_room','target','clock_timezone','weather_timezone'];
+  return Object.fromEntries(editable.filter(key=>key in draft).map(key=>[key,draft[key]]));
+}
 el('screen-form').onsubmit=async event=>{
   event.preventDefault();const submit=el('save-screen');submit.disabled=true;
   try{
     validateScreen();const isNew=!screenDraft.id,mode=screenMode;
-    const data=await post(isNew?'/api/displays':'/api/displays/'+encodeURIComponent(screenDraft.id)+'/update',screenDraft);
+    const data=await post(isNew?'/api/displays':'/api/displays/'+encodeURIComponent(screenDraft.id)+'/update',screenPayload(screenDraft));
     acceptScreenSave(data);screenDirty=false;screenDraft=null;el('screen-form').hidden=true;el('screen-status').textContent='Screen saved.';
     if(isNew&&mode==='desktop')await openDesktop(data.display);else if(isNew&&mode==='browser')await openBrowser(data.display);
   }catch(error){el('screen-save-status').textContent=error.message;}finally{submit.disabled=false;}
@@ -273,8 +279,11 @@ async function refreshPlayers() {
 async function load() {
   const displayId=currentDisplay?.id,displayName=currentDisplay?.name;
   const auth=await fetch('/api/auth/status').then(r=>r.json());csrf=auth.csrf||'';
+  el('download-launcher').hidden=!auth.desktop_installer_available;
+  el('desktop-installer-status').textContent=auth.desktop_installer_available?'Windows installer available.':'Desktop installer unavailable. Use Open in browser for now.';
   if(!auth.authenticated){location.replace('/login');return;}
   const data=await api('/api/settings'),c=data.connections,d=data.display;
+  if(!data.sources.length||!data.displays.length){location.replace('/setup');return;}
   el('watercan-duration').value=data.service?.watercan_display_seconds??30;
   el('weather-duration').value=data.service?.weather_display_seconds??30;
   el('weather-language').value=data.weather?.language||'sv';el('weather-clock').value=data.weather?.clock_format||'24h';
@@ -337,10 +346,3 @@ el('password-form').onsubmit=async event=>{
 el('logout').onclick=async()=>{if(dirty&&!window.confirm('Discard unsaved changes and log out?'))return;dirty=false;await post('/api/auth/logout',{});location.replace('/login');};
 el('refresh-players').onclick=refreshPlayers;el('ha-url').onchange=refreshPlayers;el('ha-token').onchange=refreshPlayers;
 load().catch(error=>{el('save-status').textContent=error.message;});
-if(typeof WatercanUI!=='undefined'){
-  const plantPreview=WatercanUI.create(el('watercan-preview-plants'),el('watercan-preview-status'),'/api/watercan/thumbnail');
-  let plantPreviewBusy=false;
-  async function refreshPlantPreview(){if(plantPreviewBusy||el('screen-form').hidden)return;plantPreviewBusy=true;
-    try{plantPreview.update(await api('/api/watercan'));}catch(error){el('watercan-preview-status').textContent=error.message;}finally{plantPreviewBusy=false;}}
-  setInterval(()=>{refreshPlantPreview();plantPreview.paint();},3000);
-}

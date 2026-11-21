@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import json
 import tempfile
 import unittest
@@ -55,18 +56,46 @@ class PresentationTests(unittest.TestCase):
             {'datetime':'2026-10-26T23:30:00Z','condition':'rainy','precipitation':2.1}],
             'hourly':[{'datetime':'2026-10-25T01:30:00Z','condition':'rainy','precipitation':99}]}
         now=datetime.fromisoformat('2026-10-25T00:30:00Z')
-        for language,titles in [('sv',('Regn idag','Regn imorgon')),('en',('Rain today','Rain tomorrow'))]:
+        for language,titles in [('sv',('Nederbörd idag','Regn imorgon')),('en',('Precipitation today','Rain tomorrow'))]:
             text=weather_text(snapshot,now,{'language':language})
-            self.assertEqual((text[173],text[174]),titles)
-            self.assertEqual((text[183],text[184]),('0.0 mm','7.3 mm'))
+            self.assertEqual((text[174].replace('\n',' '),text[175].replace('\n',' ')),titles)
+            self.assertEqual((text[184].replace('\n',' '),text[185]),('No precipitation expected' if language=='en' else 'Ingen nederbörd väntas','7.3 mm'))
         # Midnight advances from cached calendar days despite the 25-hour DST day.
         advanced=weather_text(snapshot,datetime.fromisoformat('2026-10-25T23:01:00Z'))
-        self.assertEqual((advanced[183],advanced[184]),('7.3 mm','2.1 mm'))
+        self.assertEqual((advanced[184],advanced[185]),('7.3 mm','2.1 mm'))
         snapshot['daily'].pop(0)
         missing=weather_text(snapshot,now)
-        self.assertEqual((missing[183],missing[184]),('--','7.3 mm'))
+        self.assertEqual((missing[184].replace('\n',' '),missing[185]),('Ej tillgängligt','7.3 mm'))
         snapshot['daily'][0]['precipitation']=None
-        self.assertEqual(weather_text(snapshot,now)[184],'--')
+        self.assertEqual(weather_text(snapshot,now)[185].replace('\n',' '),'Ej tillgängligt')
+
+    def test_precipitation_labels_follow_each_daily_condition(self):
+        from service.idle_pages import weather_text, make_pages
+        cases = [('rainy','Rain','Regn'),('pouring','Rain','Regn'),('lightning-rainy','Rain','Regn'),
+                 ('snowy','Snow','Snö'),('snowy-rainy','Sleet','Snöblandat'),('hail','Hail','Hagel'),
+                 ('cloudy','Precipitation','Nederbörd'),('lightning','Precipitation','Nederbörd'),
+                 ('unknown','Precipitation','Nederbörd'),('custom','Precipitation','Nederbörd')]
+        now=datetime.fromisoformat('2026-10-25T00:30:00Z')
+        for condition,en,sv in cases:
+            snapshot={'condition':'sunny','temperature':30,'daily':[
+                {'datetime':'2026-10-24T22:30:00Z','condition':condition,'precipitation':0},
+                {'datetime':'2026-10-25T23:30:00Z','condition':'hail','precipitation':7.3}]}
+            for language,name,next_label in [('en',en,'Hail tomorrow'),('sv',sv,'Hagel imorgon')]:
+                words=present(snapshot,{'language':language},now=now)['words']
+                self.assertEqual(words['rain_today'],name+(' today' if language=='en' else ' idag'))
+                self.assertEqual(words['rain_tomorrow'],next_label)
+                text=weather_text(snapshot,now,{'language':language})
+                self.assertEqual(text[174].replace('\n',' '),'Precipitation today' if language=='en' else 'Nederbörd idag')
+                self.assertEqual((text[184].replace('\n',' '),text[185]),('No precipitation expected' if language=='en' else 'Ingen nederbörd väntas','7.3 mm'))
+            advanced=present(snapshot,{'language':'en'},now=datetime.fromisoformat('2026-10-25T23:01:00Z'))
+            self.assertEqual(advanced['words']['rain_today'],'Hail today')
+            self.assertEqual(advanced['words']['rain_tomorrow'],'Precipitation tomorrow')
+        self.assertEqual(present({}, {'language':'en'},now=now)['words']['rain_today'],'Precipitation today')
+        for width,height in [(480,800),(800,480)]:
+            objects={obj['id']:obj for obj in make_pages(width,height)}
+            for label,value,card in [(174,184,164),(175,185,165)]:
+                self.assertLessEqual(objects[label]['y']+objects[label]['h'],objects[value]['y'])
+                self.assertLessEqual(objects[value]['y']+objects[value]['h'],objects[card]['y']+objects[card]['h'])
 
     def test_clocks_languages_midnight_noon_and_stockholm_dst(self):
         for hour,expected in [(0,'12:05 AM'),(12,'12:05 PM'),(23,'11:05 PM')]:
@@ -96,8 +125,8 @@ class PresentationTests(unittest.TestCase):
 
 class WeatherAccessTests(unittest.TestCase):
     def setUp(self):
-        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.settings=SettingsStore(temp.name)
-        self.settings.create_admin(self.settings.setup_code_for_startup(),'admin','long-password-test')
+        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.settings=legacy_store(temp.name)
+        self.settings.create_admin('admin','long-password-test')
         self.settings.update_from_public({'displays':[{'id':'weatherweb','type':'web','name':'Web','source_ids':None,'idle_weather_entity':'weather.home','weather_location_name':'Solna'}]})
         self.live=LiveState();self.live.weather.put('weather.home',normalize({'state':'sunny','attributes':{'temperature':0,'latitude':59,'token':'private'}},[]))
         self.server=start_preview(port=0,host='127.0.0.1',settings=self.settings,live_state=self.live);self.addCleanup(self.server.server_close);self.addCleanup(self.server.shutdown)
@@ -120,7 +149,7 @@ class WeatherAccessTests(unittest.TestCase):
         admin.apply({'weather':{'language':'en','clock_format':'12h'}})
         result=admin.request('POST','/api/displays/weatherweb/update',{'weather_location_name':'Solna test','idle_weather_entity':'weather.new'})
         self.assertEqual(result['display']['weather_location_name'],'Solna test');self.assertEqual(result['display']['idle_weather_entity'],'weather.new')
-        self.assertEqual(SettingsStore(self.settings.root).public()['weather'],{'language':'en','clock_format':'12h'})
+        self.assertEqual(legacy_store(self.settings.root).public()['weather'],{'language':'en','clock_format':'12h'})
         result=json.loads(self.get('/api/wall/weatherweb/weather',self.cookie));self.assertEqual(result['settings']['language'],'en')
         for value in ({'language':'xx'},{'clock_format':'12'},{'coordinates':'private'}):
             with self.assertRaises(ValueError):self.settings.update_from_public({'weather':value})

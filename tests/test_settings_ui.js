@@ -12,7 +12,7 @@ class Element {
  remove(){this.removed=true;}
  focus(){} scrollIntoView(){this.scrolled=true;} click(){clicked.push(this.href);}
 }
-const clicked=[];
+const clicked=[];const extras=require('../service/screen-extras.js');let activeExtras;
 (async()=>{
  const html=fs.readFileSync('service/settings.html','utf8');
  const elements=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Element()]));
@@ -22,16 +22,16 @@ const clicked=[];
  const replacements=['ha-token','mqtt-password','tmdb-token'].map(id=>{const e=new Element();e.dataset.replace=id;return e;});
  const panel={id:'panel-one',type:'esp32',name:'Living room display',url:'http://panel.test',node:'nowplaying_7',source_ids:null,modules:['media'],preferred_orientation:'portrait'};
  const initial={connections:{home_assistant:{url:'http://ha.test',token_configured:true},mqtt:{host:'mqtt.test',port:1883,username:'user',password_configured:true},plex:{server_url:'http://plex.test',token_configured:true},tmdb:{token_configured:false}},sources:[{id:'room',label:'Living room',music:{entity:'media_player.arc'},video:{entity:'media_player.tv',artwork_priority:'plex_first'}},{id:'htpc',label:'HTPC',music:null,video:{entity:'media_player.missing'}}],displays:[panel],display:panel};
- const writes=[],opened=[],copied=[],storage=new Map(),downloadBlobs=new Map(),revokeCallbacks=[];let mode='success',pendingResolve,confirm=true,tabAvailable=false;
+ const writes=[],opened=[],copied=[],storage=new Map(),downloadBlobs=new Map(),revokeCallbacks=[];let installerAvailable=false,mode='success',pendingResolve,confirm=true,tabAvailable=false;
  class DownloadURL extends URL {
   static createObjectURL(blob){const url='blob:fixture-'+downloadBlobs.size;downloadBlobs.set(url,blob);return url;}
   static revokeObjectURL(url){downloadBlobs.delete(url);}
  }
- const ctx=vm.createContext({document:{body:new Element(),getElementById:id=>elements[id],createElement:()=>new Element(),createTextNode:text=>({textContent:text,children:[]}),querySelectorAll:s=>s==='[data-test]'?tests:replacements},location:{replace(){},origin:'http://test',hostname:'test'},window:{addEventListener(){},confirm:()=>confirm,open:(...args)=>{const result=tabAvailable?{location:{replace:href=>opened.push(['navigate',href])},close:()=>opened.push(['close'])}:null;opened.push(args);return result;}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},navigator:{clipboard:{writeText:async value=>copied.push(value)}},URL:DownloadURL,URLSearchParams,setInterval(){},setTimeout:(callback,delay)=>delay===60000?revokeCallbacks.push(callback):setTimeout(callback,delay),console,
+ const ctx=vm.createContext({document:{body:new Element(),getElementById:id=>elements[id],createElement:()=>new Element(),createTextNode:text=>({textContent:text,children:[]}),querySelectorAll:s=>s==='[data-test]'?tests:replacements},location:{replace(){},origin:'http://test',hostname:'test'},window:{MediaWallScreenExtras:{mount:(host,options)=>{activeExtras={draft:structuredClone(options.display),collect:()=>extras.patch(activeExtras.draft),destroy(){}};return activeExtras;}},addEventListener(){},confirm:()=>confirm,open:(...args)=>{const result=tabAvailable?{location:{replace:href=>opened.push(['navigate',href])},close:()=>opened.push(['close'])}:null;opened.push(args);return result;}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},navigator:{clipboard:{writeText:async value=>copied.push(value)}},URL:DownloadURL,URLSearchParams,setInterval(){},setTimeout:(callback,delay)=>delay===60000?revokeCallbacks.push(callback):setTimeout(callback,delay),console,
  fetch:async(path,options)=>{
   let data={},ok=true;const body=options?.body?JSON.parse(options.body):null;
   if(options?.method==='POST')writes.push({path,body,headers:options.headers});
-  if(path==='/api/auth/status')data={authenticated:true,csrf:'fixture-csrf'};
+  if(path==='/api/auth/status')data={authenticated:true,csrf:'fixture-csrf',desktop_installer_available:installerAvailable};
   else if(path==='/api/settings/backup'){
    if(mode==='pending')await new Promise(r=>pendingResolve=r);
    ok=mode!=='failure';data=ok?{format:'media-wall-settings',backup_version:1,settings:{connections:{tmdb:{token:'saved-key-fixture'}}}}:{error:'Current administrator password is incorrect'};
@@ -46,7 +46,7 @@ const clicked=[];
   else if(path.endsWith('/launch'))data={code:'fixture-launch-code'};
   else if(path==='/api/displays'||path.endsWith('/update')){
    if(mode==='failure'){ok=false;data={error:'Screen save failed'};}
-   else {const display={...body,id:body.id||'new-screen'};initial.displays=initial.displays.filter(d=>d.id!==display.id).concat(display);data={displays:structuredClone(initial.displays),display};}
+   else {const id=path==='/api/displays'?'new-screen':path.split('/')[3],display={...initial.displays.find(d=>d.id===id),...body,id};initial.displays=initial.displays.filter(d=>d.id!==display.id).concat(display);data={displays:structuredClone(initial.displays),display};}
   }else if(path.endsWith('/delete')){initial.displays=initial.displays.filter(d=>d.id!==path.split('/')[3]);data={displays:structuredClone(initial.displays)};}
   else if(path.endsWith('/reboot')||path==='/api/service/restart'){ok=mode!=='failure';data=ok?{ok:true}:{error:'Worker unavailable'};}
   return {status:ok?200:400,ok,json:async()=>data,blob:async()=>new Blob([JSON.stringify(data)],{type:'application/json'}),headers:{get:()=> 'attachment; filename="media-wall-settings-fixture.json"'}};
@@ -56,6 +56,7 @@ const clicked=[];
  const run=code=>vm.runInContext(code,ctx),json=code=>JSON.parse(run('JSON.stringify('+code+')'));
  assert.equal(elements['save-status'].textContent,undefined,'Initial load must not fail');
  assert.equal(elements['display-cards'].children.length,1);
+ assert.equal(elements['download-launcher'].hidden,true);assert.match(elements['desktop-installer-status'].textContent,/unavailable/);
  assert.equal(elements['watercan-duration'].value,30);assert.equal(elements['weather-duration'].value,30);
  initial.service={watercan_display_seconds:12,weather_display_seconds:47};await run('load()');
  assert.equal(elements['watercan-duration'].value,12);assert.equal(elements['weather-duration'].value,47);
@@ -74,13 +75,13 @@ const clicked=[];
  run('editScreen(displays[0])');elements['display-name'].value='Draft name';elements['screen-form'].listeners.input();
  confirm=false;elements['cancel-screen'].onclick();assert.equal(elements['screen-form'].hidden,false);
  confirm=true;elements['cancel-screen'].onclick();assert.equal(elements['screen-form'].hidden,true);assert.equal(json('displays')[0].name,panel.name);
- run('editScreen(displays[0])');elements['display-orientation'].value='portrait_inverted';elements['display-watercan'].checked=true;
- elements['display-idle-weather'].value='weather.home';
+ run('editScreen(displays[0])');elements['display-orientation'].value='portrait_inverted';activeExtras.draft.modules=['media','watercan'];activeExtras.draft.plants_enabled=true;
+ activeExtras.draft.idle_weather_entity='weather.home';
  await elements['screen-form'].onsubmit({preventDefault(){}});
  const saved=writes.find(x=>x.path==='/api/displays/panel-one/update');assert.equal(saved.body.preferred_orientation,'portrait_inverted');assert.deepEqual(saved.body.modules,['media','watercan']);assert.equal(saved.headers['X-CSRF-Token'],'fixture-csrf');
  assert.equal(json('sources')[0].label,'Lounge','Screen saves preserve unsaved source drafts');assert.equal(elements['save-screen'].disabled,false);
  assert.equal(saved.body.idle_weather_entity,'weather.home');
- run('editScreen(displays[0])');assert.equal(elements['display-idle-weather'].value,'weather.home');elements['cancel-screen'].onclick();
+ run('editScreen(displays[0])');assert.equal(activeExtras.draft.idle_weather_entity,'weather.home');elements['cancel-screen'].onclick();
  elements['add-display'].onclick();elements['choose-browser'].onclick();assert.equal(elements['display-url'].required,false);assert.equal(elements['display-url'].disabled,true);
  elements['display-name'].value='iPad';elements['display-source-mode'].value='choose';elements['display-source-mode'].onchange();
  assert.throws(()=>run('validateScreen()'),/Choose at least one/);
@@ -119,5 +120,6 @@ const clicked=[];
  const downloadCount=clicked.length;elements['backup-password'].value='wrong';mode='failure';await elements['backup-form'].onsubmit({preventDefault(){}});
  assert.equal(clicked.length,downloadCount);assert.match(elements['backup-status'].textContent,/password is incorrect/);assert.equal(elements['backup-password'].value,'');assert.equal(elements['download-settings-backup'].disabled,false);mode='success';
  await run('removeScreen(displays[1])');const deletes=writes.filter(x=>x.path.endsWith('/delete')).length;await run('removeScreen(displays[0])');assert.equal(writes.filter(x=>x.path.endsWith('/delete')).length,deletes);assert.equal(elements['screen-status'].textContent,'Keep at least one screen.');
+ mode='success';installerAvailable=true;await run('load()');assert.equal(elements['download-launcher'].hidden,false);assert.match(elements['desktop-installer-status'].textContent,/available/);
  console.log('Settings UI checks passed: screen cards, draft/save isolation, validation, browser/native launches, connections and secret replacement');
 })().catch(error=>{console.error(error);process.exitCode=1;});

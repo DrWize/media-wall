@@ -1,4 +1,5 @@
 """Native page-3 plant rows and SD thumbnails, isolated from media storage."""
+from service.settings import display_feature_enabled
 import hashlib
 import json
 import re
@@ -88,7 +89,7 @@ class WatercanPanel:
         self.owner.command(display, 'render_begin', json.dumps({'id': operation}))
 
     def event(self, display, topic):
-        if 'watercan' not in display.get('modules', []):
+        if not display_feature_enabled(display, 'plants'):
             return False
         event = topic.rsplit('/', 1)[-1]
         view = self.view(display)

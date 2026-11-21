@@ -4,11 +4,11 @@ async function session(fields={}){
   const elements=Object.fromEntries([...fs.readFileSync('service/wall.html','utf8').matchAll(/id="([^"]+)"/g)].map(m=>[m[1],{hidden:true,style:{},setAttribute(){},focus(){},getBoundingClientRect:()=>({left:0,width:480})}]));
   let now=0,poll,hide,code=200,sourceOverride=fields.selected;const requests=[];
   const context=vm.createContext({document:{getElementById:id=>elements[id],fullscreenEnabled:false},location:{pathname:'/wall/ipad'},URLSearchParams,
-    Date:{now:()=>now},clearTimeout(){},setTimeout:fn=>{hide=fn;return 1;},setInterval:fn=>{poll=fn;},
+    Date:{now:()=>now},clearTimeout(){},setTimeout:fn=>{hide=fn;return 1;},clearInterval(){},setInterval:fn=>{poll=fn;},
     WatercanUI:{create:()=>({update(){},paint(){}})},WeatherUI:{create:()=>({update(){},paint(){}})},
     fetch:async url=>{requests.push(url);return {status:code,ok:code===200,json:async()=>({display:'iPad',stale:false,...fields,selected:sourceOverride===undefined?{id:url.includes('next=1')?'two':'one',title:'Film',artwork_version:'v1'}:sourceOverride})};}});
  vm.runInContext('globalThis.MediaWallMenuSpec='+fs.readFileSync('service/display_menu.json','utf8')+';'+fs.readFileSync('service/display-menu.js','utf8'),context);
-  vm.runInContext(fs.readFileSync('service/wall.js','utf8'),context);
+  vm.runInContext(fs.readFileSync('service/renderer.js','utf8')+fs.readFileSync('service/wall.js','utf8'),context);
   await new Promise(resolve=>setImmediate(resolve));
   return {elements,requests,fail:()=>{code=503;},recover:()=>{code=200;},setFields:patch=>Object.assign(fields,patch),setSource:source=>{sourceOverride=source;},tick:async time=>{now=time;poll();await new Promise(resolve=>setImmediate(resolve));},hide:()=>hide(),expire:()=>{code=403;}};
 }

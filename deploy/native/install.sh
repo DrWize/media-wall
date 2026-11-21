@@ -34,11 +34,12 @@ fi
 [[ $(/opt/media-wall/tools/uv --version) == "uv $uv_version"* ]] || { echo 'Unexpected uv version.' >&2; exit 1; }
 export UV_PYTHON_INSTALL_DIR=/opt/media-wall/python
 export UV_CACHE_DIR=/opt/media-wall/uv-cache
+echo 'STAGE: Preparing the Python runtime'
 /opt/media-wall/tools/uv python install "$python_version"
 install -d -m 755 "$release_root"
 cp -a "$release_source/service" "$release_root/"
 cp "$release_source/requirements-service.txt" "$release_root/"
-for directory in tests deploy scripts desktop firmware docs; do
+for directory in tests deploy scripts desktop firmware docs integrations custom_components; do
   if [[ -d $release_source/$directory ]]; then cp -a "$release_source/$directory" "$release_root/"; fi
 done
 install -d -m 755 "$release_root/config"
@@ -47,7 +48,7 @@ if [[ -d $release_source/config ]]; then
     cp "$config_file" "$release_root/config/"
   done < <(find "$release_source/config" -maxdepth 1 -type f \( -name '*.example.*' -o -name 'build-lock.json' \) -print0)
 fi
-for filename in README.md requirements.txt requirements-native.in; do
+for filename in README.md TODO.md requirements.txt requirements-native.in; do
   if [[ -f $release_source/$filename ]]; then cp "$release_source/$filename" "$release_root/"; fi
 done
 /opt/media-wall/tools/uv venv --python "$python_version" "$release_root/.venv"
@@ -58,6 +59,7 @@ else
   if [[ -f $release_source/requirements-native.in ]]; then cp "$release_source/requirements-native.in" "$release_root/"; input_requirements=$release_root/requirements-native.in; fi
   /opt/media-wall/tools/uv pip compile --python "$release_root/.venv/bin/python" --generate-hashes "$input_requirements" -o "$release_root/requirements-native.lock"
 fi
+echo 'STAGE: Installing Python dependencies'
 /opt/media-wall/tools/uv pip sync --python "$release_root/.venv/bin/python" --require-hashes "$release_root/requirements-native.lock"
 chown -R root:root "$release_root" /opt/media-wall/python
 chmod -R u+rwX,go+rX,go-w "$release_root" /opt/media-wall/python

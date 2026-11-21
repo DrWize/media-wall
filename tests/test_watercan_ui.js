@@ -12,13 +12,13 @@ class Element{
   const elements={},requests=[];
   const get=id=>elements[id]||(elements[id]=new Element());
   let plants=Array.from({length:25},(_,i)=>({entity_id:'plant.plant_'+(i+1),number:i+1,name:'Pilea peperomioides',severity:i===4?'warning':'ok',messages:i===4?['Low moisture','High temperature']:['OK'],thumbnail_version:'same'}));
-  const context=vm.createContext({document:{getElementById:get,createElement:()=>new Element(),fullscreenEnabled:false},location:{pathname:'/wall/ipad'},URLSearchParams,Date:class extends Date{static now(){return now;}},setInterval:fn=>{poll=fn;},setTimeout:fn=>{hide=fn;return 1;},clearTimeout(){},fetch:async url=>{
+  const context=vm.createContext({document:{getElementById:get,createElement:()=>new Element(),fullscreenEnabled:false},location:{pathname:'/wall/ipad'},URLSearchParams,Date:class extends Date{static now(){return now;}},clearInterval(){},setInterval:fn=>{poll=fn;},setTimeout:fn=>{hide=fn;return 1;},clearTimeout(){},fetch:async url=>{
     requests.push(url);const isPlants=url.endsWith('/watercan');
     return {status:code,ok:code===200&&(!isPlants||!failPlants),json:async()=>isPlants?{plants,connecting:false,stale:false,last_success:1}:{display:'iPad',modules,stale:false,selected:null}};
   }});
   vm.runInContext(fs.readFileSync('service/watercan.js','utf8'),context);
  vm.runInContext('globalThis.MediaWallMenuSpec='+fs.readFileSync('service/display_menu.json','utf8')+';'+fs.readFileSync('service/display-menu.js','utf8'),context);
-  vm.runInContext(fs.readFileSync('service/wall.js','utf8'),context);
+  vm.runInContext(fs.readFileSync('service/renderer.js','utf8')+fs.readFileSync('service/wall.js','utf8'),context);
   const settle=()=>new Promise(r=>setImmediate(r));await settle();
   assert.equal(get('overlay').hidden,true);
   get('artwork').onclick();assert.equal(get('overlay').hidden,false);

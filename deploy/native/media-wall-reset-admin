@@ -1,0 +1,28 @@
+#!/bin/bash
+# Reset the web administrator from a native VM/LXC console or SSH session.
+set -euo pipefail
+[[ $EUID == 0 ]] || { echo 'Run with sudo.' >&2; exit 1; }
+
+runtime=/opt/media-wall/current/.venv/bin/python
+config=/etc/media-wall/display-service.yaml
+data=/var/lib/media-wall
+[[ -x $runtime && -f $config && -d $data ]] || {
+  echo 'Media Wall native installation was not found.' >&2
+  exit 1
+}
+
+was_active=false
+systemctl is-active --quiet media-wall.service && was_active=true
+restore_state() {
+  if $was_active; then
+    systemctl start media-wall.service
+  fi
+}
+trap restore_state EXIT
+
+if $was_active; then
+  systemctl stop media-wall.service
+fi
+
+runuser -u media-wall -- "$runtime" -m service.app --config "$config" --data "$data" --reset-admin
+echo 'Open /login to create a new administrator account. Connections, displays and media settings were retained.'

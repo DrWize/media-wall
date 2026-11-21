@@ -1,3 +1,4 @@
+from tests.fixtures import legacy_store
 import http.cookiejar
 import io
 import json
@@ -9,6 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import build_opener, HTTPCookieProcessor, Request, urlopen
 
 from PIL import Image
+import requests
 
 from service.providers import MetadataEnricher, _plex_metadata, plex_session_match, unique_tmdb_match
 from service.settings import SettingsStore
@@ -30,9 +32,8 @@ class SettingsTests(unittest.TestCase):
             self.assertNotIn('mqtt-secret', public)
             self.assertTrue(store.public()['connections']['home_assistant']['token_configured'])
             self.assertTrue(list((Path(temporary)/'backups').glob('legacy-config-*.yaml')))
-            code = store.new_setup_code()
-            store.create_admin(code, 'admin', 'correct horse battery')
-            reopened = SettingsStore(temporary)
+            store.create_admin('admin', 'correct horse battery')
+            reopened = legacy_store(temporary)
             self.assertTrue(reopened.verify_admin('admin', 'correct horse battery'))
 
     def test_blank_secret_replacements_preserve_values_and_invalid_save_rolls_back(self):
@@ -82,6 +83,73 @@ class SettingsTests(unittest.TestCase):
 
 
 class AuthenticatedWebTests(unittest.TestCase):
+    def test_project_footer_uses_version_and_build_metadata(self):
+        from service.version import VERSION, build_date
+        self.setup_admin()
+        with patch('service.web.BUILD_DATE', '2026-10-13 01:30 CEST'):
+            for page in ('/admin', '/setup'):
+                html = self.request(page)[0].decode('utf-8')
+                self.assertIn('DrWize &middot; ', html)
+                self.assertIn('Version ' + VERSION, html)
+                self.assertIn('Built 2026-10-13 01:30 CEST', html)
+                footer = html.split('<footer class="project-footer">')[1].split('</footer>')[0]
+                self.assertNotIn('&quot;', footer)
+                self.assertEqual(footer.count('project-name'), 1)
+                self.assertIn('class="project-github"', footer)
+                self.assertIn('aria-hidden="true"', footer)
+                self.assertIn('rel="noopener noreferrer"', footer)
+                self.assertIn('href="/project-footer.css"', html)
+                self.assertNotIn('{{PROJECT_', html)
+                self.assertIn('https://github.com/DrWize/media-wall', html)
+        css, response = self.request('/project-footer.css')
+        self.assertEqual(response.headers.get_content_type(), 'text/css')
+        self.assertIn(b'.project-github:focus-visible', css)
+        with patch('service.web.BUILD_DATE', 'unavailable'):
+            self.assertIn('Built unavailable', self.request('/admin')[0].decode('utf-8'))
+        for timestamp, local in (
+            ('2026-10-12T23:30:00+00:00', '2026-10-13 01:30 CEST'),
+            ('2026-11-21T13:30:00Z', '2026-11-21 14:30 CET'),
+            ('2026-11-21T13:30:00', 'unavailable'),
+        ):
+            with self.subTest(timestamp=timestamp), patch(
+                'service.version.Path.read_text', return_value=json.dumps({'built_at': timestamp})
+            ):
+                self.assertEqual(build_date(), local)
+        with patch('service.version.Path.read_text', side_effect=FileNotFoundError):
+            self.assertEqual(build_date(), 'unavailable')
+
+    def test_weather_discovery_is_admin_only_and_preserves_settings(self):
+        path = '/api/settings/weather-entities'
+        with patch('service.web.requests.get') as get:
+            with self.assertRaises(HTTPError) as error:
+                self.request(path)
+            self.assertEqual(error.exception.code, 401)
+            display = self.store.snapshot()['displays'][0]
+            with self.assertRaises(HTTPError) as error:
+                urlopen(Request(self.url + path, headers={'Cookie': 'wall_' + display['id'] + '=' + display['web_token']}))
+            self.assertEqual(error.exception.code, 401)
+            get.assert_not_called()
+        self.setup_admin()
+        before = self.store.snapshot()
+        with patch('service.web.requests.get') as get:
+            get.return_value.json.return_value = [
+                {'entity_id': 'weather.offline', 'state': 'unavailable'},
+                {'entity_id': 'media_player.tv', 'state': 'playing'},
+                {'entity_id': 'weather.home', 'state': 'sunny', 'attributes': {'friendly_name': 'Home'}}]
+            data = json.loads(self.request(path)[0])
+            self.assertEqual(data['weather'], [
+                {'entity': 'weather.home', 'label': 'Home', 'available': True},
+                {'entity': 'weather.offline', 'label': 'weather.offline', 'available': False}])
+            self.assertEqual(get.call_args.kwargs['headers'], {'Authorization': 'Bearer ha-secret'})
+            get.return_value.json.return_value = []
+            self.assertEqual(json.loads(self.request(path)[0]), {'weather': []})
+            get.side_effect = requests.ConnectionError('ha-secret')
+            with self.assertRaises(HTTPError) as error:
+                self.request(path)
+            self.assertEqual(error.exception.code, 502)
+            self.assertNotIn('ha-secret', error.exception.read().decode())
+        self.assertEqual(self.store.snapshot(), before)
+
     def test_settings_backup_requires_admin_csrf_and_current_password(self):
         path = '/api/settings/backup'
         with self.assertRaises(HTTPError) as error:
@@ -101,6 +169,9 @@ class AuthenticatedWebTests(unittest.TestCase):
 
     def test_settings_backup_download_is_complete_private_and_read_only(self):
         csrf = self.setup_admin()
+        configured = self.store.snapshot()
+        configured['onboarding']['completed'] = True
+        self.store.save(configured)
         self.store.update_from_public({'connections': {'tmdb': {'token': 'tmdb-backup-fixture'},
                                                       'plex': {'token': 'plex-backup-fixture'}}})
         before = self.store.snapshot()
@@ -185,7 +256,6 @@ class AuthenticatedWebTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.store = SettingsStore(self.temporary.name, ROOT/'config/display-service.example.yaml', {
             'HA_TOKEN': 'ha-secret', 'MQTT_USERNAME': 'user', 'MQTT_PASSWORD': 'mqtt-secret'})
-        self.code = self.store.new_setup_code()
         self.state = LiveState()
         self.state.update([{'id':'live-one','label':'Living room','title':'Current film','subtitle':'Playing',
                             'artwork_provider':'TMDB','tmdb_url':'https://www.themoviedb.org/movie/7',
@@ -223,7 +293,7 @@ class AuthenticatedWebTests(unittest.TestCase):
             self.assertFalse(any(call.args[1] == 'mqtt' for call in test.call_args_list))
         display = self.store.public()['displays'][0]
         self.assertNotIn('web_token', display)
-        self.assertEqual(SettingsStore(self.temporary.name).public()['displays'], [display])
+        self.assertEqual(legacy_store(self.temporary.name).public()['displays'], [display])
         path = json.loads(self.request('/api/displays/'+display['id']+'/link', {}, csrf)[0])['path']
         anonymous = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
         self.assertIn(b'wall.js', anonymous.open(self.url+path).read())
@@ -256,7 +326,7 @@ class AuthenticatedWebTests(unittest.TestCase):
         self.assertEqual(response.json(),{'error':'Authentication required'})
 
     def setup_admin(self):
-        body, _ = self.request('/api/auth/setup', {'code':self.code,'username':'admin','password':'long secure password'})
+        body, _ = self.request('/api/auth/setup', {'username':'admin','password':'long secure password'})
         csrf = json.loads(body)['csrf']
         return csrf
 
@@ -411,9 +481,9 @@ class AuthenticatedWebTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as caught:
             self.request('/api/settings')
         self.assertEqual(caught.exception.code, 401)
-        code = self.store.reset_admin()
-        reopened = SettingsStore(self.temporary.name)
-        reopened.create_admin(code, 'newadmin', 'third secure password')
+        self.store.reset_admin()
+        reopened = legacy_store(self.temporary.name)
+        reopened.create_admin('newadmin', 'third secure password')
         self.assertTrue(reopened.verify_admin('newadmin', 'third secure password'))
 
     def test_failed_connection_apply_keeps_last_working_settings(self):
