@@ -1,7 +1,7 @@
 """Service release version; keep the Docker Compose image tag in sync."""
-VERSION = '1.3.0'
+VERSION = '1.4.0'
 
-# Docker writes this file into the image, so the date survives service restarts.
+# Release packaging writes this file so the timestamp survives service restarts.
 import json
 from datetime import datetime
 from pathlib import Path
@@ -14,7 +14,7 @@ def build_date():
         built = datetime.fromisoformat(metadata['built_at'])
         if built.tzinfo is None:
             return 'unavailable'
-        return built.astimezone(ZoneInfo('Europe/Stockholm')).date().isoformat()
+        return built.astimezone(ZoneInfo('Europe/Stockholm')).strftime('%Y-%m-%d %H:%M %Z')
     except (OSError, ValueError, KeyError, TypeError):
         return 'unavailable'
 

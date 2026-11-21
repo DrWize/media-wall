@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Updates & recovery · Media Wall</title><link rel="stylesheet" href="/maintenance.css"><script defer src="/maintenance.js"></script><link rel="stylesheet" href="/site-nav.css"><link rel="icon" href="/app-icons/favicon.ico?v=20261121"></head>
+<body><div class="site-nav"><nav class="site-nav-primary" aria-label="Media Wall sections">{{SITE_NAV}}</nav>{{SITE_SUBNAV}}</div><main><h1>Updates & recovery</h1>
+<p>Keep Media Wall up to date and recover your installation. Displays briefly disconnect during maintenance.</p>
+<p id="connection" role="status" aria-live="polite">Connecting…</p>
+<p id="feedback" role="alert"></p><button id="retry" hidden>Retry the same request</button>
+<section><h2>Installed release</h2><p id="installed">Checking…</p></section>
+<section><h2>Prepared update</h2><label for="release">Verified release</label><select id="release"></select><p>Your current installation is backed up first. If the update fails, Media Wall attempts to restore it automatically.</p><button id="update" disabled>Install update</button></section>
+<section><h2>Complete backups</h2><p>Save the application and its matching data for recovery.</p><button id="backup" disabled>Create backup</button><p id="latest">No backups yet.</p>
+<p id="transfer-help" hidden>Use the maintenance page over HTTPS or a local SSH tunnel to transfer backups. Backup files contain saved credentials.</p>
+<div id="backup-transfer" hidden><button id="backup-download" disabled>Download selected backup</button>
+<label for="backup-file">Upload backup</label><input id="backup-file" type="file" accept=".tar.gz"><button id="backup-upload" disabled>Validate upload</button>
+<p id="transfer-result" role="status" aria-live="polite"></p></div>
+<label for="restore-selection">Backup to restore</label><select id="restore-selection"></select><p id="restore-warning">Restoring replaces the application and saved data with this backup. Changes since its date disappear from the restored installation. A safety backup is created first.</p><button id="restore" aria-describedby="restore-warning" disabled>Restore this backup</button></section>
+<section><h2>Operation</h2><p id="operation" role="status" aria-live="polite">No operation yet.</p><ol id="stages"></ol><p id="result"></p></section>
+<p>The <a href="/admin#settings-backup">settings export</a> saves settings only. Use a complete backup above for recovery.</p>
+</main></body></html>

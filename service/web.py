@@ -36,6 +36,7 @@ from service.settings import SessionManager, SESSION_LIFETIME, display_feature_e
 from service.state import LiveState
 from service.onboarding import progress, public_progress, save_progress, discover, merge_discovery, preview_media, required as onboarding_required
 from service.playback_probe import PlaybackProbe
+from service import maintenance
 
 
 SOURCES = [
@@ -204,6 +205,63 @@ class PreviewHandler(BaseHTTPRequestHandler):
             self.end_headers()
             shutil.copyfileobj(content, self.wfile, 64 * 1024)
 
+    def backup_transfer_allowed(self):
+        if not self.server.auth_required or self.client_address[0] not in ('127.0.0.1', '::1'):
+            return False
+        host = urlsplit('//' + self.headers.get('Host', '')).hostname
+        if host in ('localhost', '127.0.0.1', '::1') and not self.headers.get('X-Forwarded-Proto'):
+            return True
+        return (os.environ.get('MEDIA_WALL_BACKUP_TLS_PROXY') == '1'
+                and self.headers.get('X-Forwarded-Proto') == 'https')
+
+    def backup_download(self, identifier):
+        if not self.backup_transfer_allowed():
+            self.reply_json(403, {'error': 'Open maintenance through a local SSH tunnel or HTTPS gateway.'})
+            return
+        try:
+            with maintenance.transfer_socket() as connection, connection.makefile('rb') as stream:
+                connection.sendall(json.dumps({'action': 'download', 'id': identifier}).encode() + b'\n')
+                reply = maintenance.transfer_reply(stream)
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('Content-Length', str(reply['size']))
+                self.send_header('Content-Disposition', 'attachment; filename="' + reply['filename'] + '"')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.end_headers()
+                try:
+                    shutil.copyfileobj(stream, self.wfile, maintenance.TRANSFER_CHUNK)
+                except OSError:
+                    self.close_connection = True
+        except (OSError, ValueError, KeyError) as error:
+            self.reply_json(400, {'error': str(error) if isinstance(error, ValueError) else 'Backup download unavailable.'})
+
+    def backup_upload(self):
+        self.close_connection = True
+        if not self.require_csrf():
+            return
+        if not self.backup_transfer_allowed():
+            self.reply_json(403, {'error': 'Open maintenance through a local SSH tunnel or HTTPS gateway.'})
+            return
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+            if size <= 0 or self.headers.get('Transfer-Encoding'):
+                raise ValueError('Choose a complete backup file.')
+            with maintenance.transfer_socket() as connection, connection.makefile('rb') as stream:
+                connection.sendall(json.dumps({'action': 'upload', 'size': size}).encode() + b'\n')
+                maintenance.transfer_reply(stream)
+                remaining = size
+                self.connection.settimeout(60)
+                while remaining:
+                    block = self.rfile.read(min(remaining, maintenance.TRANSFER_CHUNK))
+                    if not block:
+                        raise ValueError('The upload was incomplete.')
+                    connection.sendall(block)
+                    remaining -= len(block)
+                self.reply_json(201, maintenance.transfer_reply(stream), {'Cache-Control': 'no-store'})
+        except (OSError, ValueError, KeyError) as error:
+            self.reply_json(400, {'error': str(error) if isinstance(error, ValueError) else 'Backup upload unavailable.'})
+
     def redirect(self, path):
         self.reply(303, b'', headers={'Location': path})
 
@@ -249,6 +307,55 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
     def _static(self, name, kind):
         data = Path(__file__).with_name(name).read_bytes()
+        if b'{{SITE_NAV}}' in data:
+            settings = self.server.settings.snapshot() if self.server.settings else None
+            needs_setup = settings is not None and onboarding_required(settings)
+            section = {
+                'preview.html': 'preview', 'setup.html': 'manage',
+                'maintenance.html': 'maintenance', 'settings.html': 'maintenance',
+            }[name]
+            query = parse_qs(urlsplit(self.path).query)
+            simulation = query.get('mode') == ['simulation']
+            sections = (
+                ('preview', '/', 'Media preview'),
+                ('manage', '/setup?tab=base', 'Manage'),
+                ('maintenance', '/maintenance', 'Maintenance'),
+            )
+            primary = []
+            for key, url, label in sections:
+                current = ' aria-current="true"' if key == section else ''
+                restriction = ' data-requires-setup' if key == 'preview' else ''
+                hidden = ' hidden' if restriction and needs_setup else ''
+                primary.append(f'<a href="{url}"{current}{restriction}{hidden}>{label}</a>')
+
+            if section == 'manage':
+                active = progress(settings)['active_tab'] if settings is not None else 'base'
+                destinations = (
+                    ('base', '/setup?tab=base', 'Home defaults'),
+                    ('connections', '/setup?tab=connections', 'Connections'),
+                    ('organize', '/setup?tab=organize', 'Homes &amp; rooms'),
+                    ('displays', '/setup?tab=displays', 'Displays'),
+                )
+            elif section == 'preview':
+                active = 'simulation' if simulation else 'live'
+                destinations = (('live', '/', 'Live preview'), ('simulation', '/?mode=simulation', 'Simulation'))
+                data = data.replace(b'{{SIMULATION_SELECTED}}', b' selected' if simulation else b'')
+            else:
+                active = name
+                destinations = (
+                    ('maintenance.html', '/maintenance', 'Backups &amp; updates'),
+                    ('settings.html', '/admin', 'Advanced settings'),
+                )
+            secondary = []
+            for key, url, label in destinations:
+                if needs_setup and key == 'settings.html':
+                    continue
+                current = ' aria-current="page"' if key == active else ''
+                tab = f' id="tab-{key}"' if section == 'manage' else ''
+                secondary.append(f'<a href="{url}"{tab}{current}>{label}</a>')
+            submenu = '<nav class="site-nav-secondary" aria-label="Section pages">' + ''.join(secondary) + '</nav>'
+            data = data.replace(b'{{SITE_NAV}}', ''.join(primary).encode('utf-8'))
+            data = data.replace(b'{{SITE_SUBNAV}}', submenu.encode('utf-8'))
         if name in ('settings.html', 'setup.html'):
             from zoneinfo import ZoneInfo
             year = str(datetime.now(ZoneInfo('Europe/Stockholm')).year)
@@ -294,7 +401,10 @@ class PreviewHandler(BaseHTTPRequestHandler):
         prefs.update(clock_timezone=display.get('clock_timezone', 'Europe/Stockholm'))
         if display.get('weather_timezone'):
             prefs['forecast_timezone'] = display['weather_timezone']
-        self.reply_json(200, {'data': self.server.live_state.weather.snapshot(entity),
+        from service.weather import snow_days
+        data = self.server.live_state.weather.snapshot(entity)
+        data['snow_by_date'] = snow_days(data.get('hourly', []), prefs.get('forecast_timezone') or data.get('timezone') or 'Europe/Stockholm')
+        self.reply_json(200, {'data': data,
                              'settings': prefs, 'location': display.get('weather_location_name', '')})
 
     def _preview(self, query):
@@ -488,6 +598,20 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 else:
                     self.redirect('/login')
                 return
+            if url.path == '/site-nav.css':
+                self._static('site-nav.css', 'text/css; charset=utf-8')
+                return
+            if url.path == '/api/maintenance':
+                status = maintenance.status()
+                self.reply_json(200, {**status, 'backup_transfer_allowed': self.backup_transfer_allowed()})
+                return
+            if url.path == '/api/maintenance/backup':
+                self.backup_download(parse_qs(url.query).get('id', [''])[0])
+                return
+            if url.path in ('/maintenance', '/maintenance.js', '/maintenance.css'):
+                name = 'maintenance.html' if url.path == '/maintenance' else url.path[1:]
+                self._static(name, 'text/html; charset=utf-8' if name.endswith('.html') else 'text/javascript; charset=utf-8' if name.endswith('.js') else 'text/css; charset=utf-8')
+                return
             if url.path in ('/', '/admin') and self.server.settings and onboarding_required(self.server.settings.snapshot()):
                 self.redirect('/setup')
                 return
@@ -667,6 +791,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urlsplit(self.path)
         try:
+            if url.path == '/api/maintenance/backup':
+                self.backup_upload()
+                return
             if url.path == '/api/channel-logos/upload' and not self.require_csrf():
                 return
             data = self.body_json(3 * 1024 * 1024 if url.path == '/api/channel-logos/upload' else 128 * 1024)
@@ -707,6 +834,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 return
             session = self.require_csrf()
             if not session:
+                return
+            if url.path == '/api/maintenance':
+                self.reply_json(202, maintenance.submit(data))
                 return
             if url.path == '/api/channel-logos/upload':
                 try:

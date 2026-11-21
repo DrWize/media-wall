@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import tarfile
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 
@@ -47,7 +48,7 @@ def release_files(root, candidates):
         if (parts & PRIVATE_PARTS or relative.name.lower() in PRIVATE_NAMES
                 or relative.name.lower().startswith('.env.')
                 or relative.suffix.lower() in PRIVATE_SUFFIXES
-                or name.lower() == 'config/display-service.yaml'):
+                    or name.lower() in {'config/display-service.yaml', 'service/build-info.json'}):
             raise ValueError(f'Private or generated release candidate: {name}')
         path = root / name
         if (not path.resolve().is_relative_to(root)
@@ -80,6 +81,8 @@ def build_release(root, release_id, candidates=None):
     checksum = destination.with_name(destination.name + '.sha256')
     if destination.exists() or checksum.exists():
         raise ValueError('Release bundle already exists; choose a new release ID')
+    built_at = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+    files['service/build-info.json'] = (json.dumps({'built_at': built_at}) + '\n').encode('utf-8')
     manifest = {'release_id': release_id, 'project': 'media-wall-platform',
                 'content': 'source only; no installation runtime or private configuration',
                 'files': [{'path': name, 'sha256': hashlib.sha256(data).hexdigest()}

@@ -55,11 +55,19 @@ async function run(operation){if(busy)return;busy=true;document.querySelectorAll
 async function saveAction(action,extra={}){
   clearTimeout(saveTimer);const data=collect();applyLocal(data);await saveChain.catch(()=>{});
   model=await api('/api/onboarding',{...data,action,...extra});render();$('status').textContent=action==='save'?savedMessage():action==='apply'?'Changes saved and applied.':'';
+  if(action!=='navigate')showTabInAddress();
 }
 function render(){
   activePicker=null;previewRenderer?.dispose();previewRenderer=null;screenSetup?.destroy();screenSetup=null;
   const index=tabs.indexOf(model.active_tab);
-  for(const tab of tabs){const button=$(`tab-${tab}`),active=tab===model.active_tab;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;}
+  for (const link of document.querySelectorAll('[data-requires-setup]')) {
+    link.hidden = !model.completed || Boolean(model.adding_display || model.editing_display_id);
+  }
+  for(const tab of tabs){
+    const link=$(`tab-${tab}`);
+    if(tab===model.active_tab)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
   $('content').setAttribute('aria-labelledby',`tab-${model.active_tab}`);
   $('step-label').textContent=model.completed?'System settings':`Part ${index+1} of 4`;$('back').disabled=index===0;
   const ready=model.active_tab==='displays'&&model.completed&&!model.adding_display&&!model.editing_display_id;
@@ -91,7 +99,7 @@ function mountDevices(id,mode){
 }
 function renderBase(){
   const home=model.homes[0];
-  $('content').innerHTML=`<h1>Set up your base</h1><p>Your account is ready. Choose your home defaults, then connect your media.</p><div class="card"><h3>Administrator</h3><p>Signed in as <strong>${escapeText(model.base.username)}</strong>.</p><p class="muted">Media Wall address: ${escapeText(location.origin)}</p></div><h2>Home defaults</h2><label>First home name<input id="base-home" value="${escapeText(home.name)}"></label><div class="grid"><label>Home timezone<input id="base-zone" value="${escapeText(home.timezone)}" placeholder="Europe/Stockholm"></label><label>Clock format<select id="base-clock">${option('24h','24-hour',model.base.clock_format)}${option('12h','12-hour',model.base.clock_format)}</select></label></div><p class="muted">New displays use their home timezone. Each display can have a different clock timezone; weather locations stay independent.</p><details class="optional"><summary>Change administrator password</summary><form id="password-form"><label>Current password<input id="current-password" type="password" autocomplete="current-password" required></label><label>New password<input id="new-password" type="password" autocomplete="new-password" minlength="10" required></label><label>Confirm new password<input id="confirm-password" type="password" autocomplete="new-password" minlength="10" required></label><button type="submit">Change password</button><p class="muted">Changing your password signs out all sessions.</p></form></details>${model.completed?'<p><a href="/admin">Advanced settings, backups and service diagnostics</a></p>':''}`;
+  $('content').innerHTML=`<h1>Set up your base</h1><p>Your account is ready. Choose your home defaults, then connect your media.</p><div class="card"><h3>Administrator</h3><p>Signed in as <strong>${escapeText(model.base.username)}</strong>.</p><p class="muted">Media Wall address: ${escapeText(location.origin)}</p></div><h2>Home defaults</h2><label>First home name<input id="base-home" value="${escapeText(home.name)}"></label><div class="grid"><label>Home timezone<input id="base-zone" value="${escapeText(home.timezone)}" placeholder="Europe/Stockholm"></label><label>Clock format<select id="base-clock">${option('24h','24-hour',model.base.clock_format)}${option('12h','12-hour',model.base.clock_format)}</select></label></div><p class="muted">New displays use their home timezone. Each display can have a different clock timezone; weather locations stay independent.</p><details class="optional"><summary>Change administrator password</summary><form id="password-form"><label>Current password<input id="current-password" type="password" autocomplete="current-password" required></label><label>New password<input id="new-password" type="password" autocomplete="new-password" minlength="10" required></label><label>Confirm new password<input id="confirm-password" type="password" autocomplete="new-password" minlength="10" required></label><button type="submit">Change password</button><p class="muted">Changing your password signs out all sessions.</p></form></details>`;
   $('password-form').onsubmit=event=>{event.preventDefault();if($('new-password').value!==$('confirm-password').value){showError(Error('Passwords do not match.'));return;}const credentials={current_password:$('current-password').value,new_password:$('new-password').value};run(async()=>{await saveAction('save');await api('/api/auth/password',credentials);location.replace('/login');});};
 }
 function renderConnect(){
@@ -204,10 +212,47 @@ $('back').onclick=()=>run(async()=>{if(screenSetup){screenSetup.move(-1);await s
 $('next').onclick=()=>run(async()=>{if(screenSetup&&screenSetup.step()<4){screenSetup.move(1);await saveAction('save');return;}const action=model.active_tab==='displays'?'finish':model.completed?'apply':'next';await saveAction(action);if(action==='finish'){selectedDisplayId=model.last_display_id;model.display_draft={};render();}});
 $('exit').onclick=()=>run(async()=>{await saveAction('save');paused=true;$('content').innerHTML='<h1>Setup saved</h1><p>You can close this tab. Sign in again to resume where you left off.</p><button id="resume">Continue setup</button>';document.querySelector('footer').hidden=true;$('resume').onclick=()=>{paused=false;document.querySelector('footer').hidden=false;render();};});
 $('signout').onclick=()=>run(async()=>{clearTimeout(saveTimer);await saveAction('save');await api('/api/auth/logout',{});location.replace('/login');});
-for(const tab of tabs){
-  const button=$(`tab-${tab}`);
-  button.onclick=()=>run(async()=>{clearInterval(plexTimer);await saveAction('navigate',{tab});paused=false;document.querySelector('footer').hidden=false;});
-  button.onkeydown=event=>{let index=tabs.indexOf(tab);if(['ArrowDown','ArrowRight'].includes(event.key))index=(index+1)%tabs.length;else if(['ArrowUp','ArrowLeft'].includes(event.key))index=(index+tabs.length-1)%tabs.length;else if(event.key==='Home')index=0;else if(event.key==='End')index=tabs.length-1;else return;event.preventDefault();$(`tab-${tabs[index]}`).focus();};
+function requestedTab(){
+  return new URLSearchParams(location.search).get('tab');
 }
-async function initialize(){const auth=await api('/api/auth/status');if(!auth.authenticated){location.replace('/login');return;}csrf=auth.csrf;model=await api('/api/onboarding');render();}
+function showTabInAddress(push=false){
+  if(requestedTab()===model.active_tab)return;
+  history[push?'pushState':'replaceState'](null,'',$(`tab-${model.active_tab}`).href);
+}
+async function navigateTab(tab,push){
+  if(!model||busy)return;
+  await run(async()=>{
+    clearInterval(plexTimer);
+    if(tab!==model.active_tab)await saveAction('navigate',{tab});
+    else render();
+    paused=false;
+    document.querySelector('footer').hidden=false;
+    showTabInAddress(push);
+  });
+  if(!push)showTabInAddress();
+}
+async function initialize(){
+  const auth=await api('/api/auth/status');
+  if(!auth.authenticated){location.replace('/login');return;}
+  csrf=auth.csrf;
+  model=await api('/api/onboarding');
+  const tab=requestedTab();
+  if(tabs.includes(tab)&&tab!==model.active_tab){
+    try{model=await api('/api/onboarding',{action:'navigate',stage:model.stage,tab});}
+    catch(error){showError(error);}
+  }
+  render();
+  showTabInAddress();
+  for(const link of document.querySelectorAll('.site-nav a[href^="/setup?tab="]')){
+    link.onclick=event=>{
+      if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();
+      navigateTab(new URL(link.href).searchParams.get('tab'),true);
+    };
+  }
+  window.addEventListener('popstate',()=>{
+    const tab=requestedTab();
+    if(tabs.includes(tab))navigateTab(tab,false);
+  });
+}
 initialize().catch(showError);

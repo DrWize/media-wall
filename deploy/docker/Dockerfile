@@ -7,7 +7,7 @@ RUN python -m pip install --no-cache-dir --require-hashes -r requirements-native
     && groupadd --system --gid 10001 media-wall \
     && useradd --system --uid 10001 --gid media-wall --home-dir /data media-wall
 COPY . ./
-RUN python -c "import json; from datetime import datetime,timezone; from pathlib import Path; Path('service/build-info.json').write_text(json.dumps({'built_at': datetime.now(timezone.utc).isoformat()}), encoding='utf-8')"
+RUN python -c "import json; from datetime import datetime,timezone; from pathlib import Path; built_at = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'); Path('service/build-info.json').write_text(json.dumps({'built_at': built_at}) + '\n', encoding='utf-8')"
 USER 10001:10001
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=5 \

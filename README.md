@@ -1,14 +1,16 @@
 # Media Wall Platform
 
+<img src="service/app_icons/icon-192.png" width="80" height="80" alt="Media Wall icon">
+
 Media-first displays for browsers, tablets and optional Windows/ESP32 clients, powered by Home Assistant. The engine runs separately from Home Assistant, in Docker, with native Proxmox LXC deployment planned. Provider credentials and artwork matching stay on the backend.
 
-Current source version: **1.3.0**. Docker generates an immutable build timestamp; the admin footer shows the version and build date in Europe/Stockholm time. A rebuild gets its own build date.
+Current source version: **1.4.0**. Docker images and native release bundles record their build timestamp in UTC. The admin footer displays it in Europe/Stockholm time with CET or CEST.
 
 ## Planned work
 
-Version 1.3.0 records the next roadmap; it does not implement the features below. Docker remains the primary development, testing and distribution option. Native Proxmox LXC running the same engine under systemd is the eventual production target, pending installation/update/restore acceptance. Debian OS updates and Proxmox maintenance are outside scope.
+Application upgrade/recovery helpers now have isolated test coverage; other roadmap features remain pending. Docker remains primary for development, testing and distribution. Native Proxmox LXC under systemd is the eventual production target, pending installation/reboot/recovery acceptance. Debian OS updates and Proxmox maintenance are outside scope.
 
-The [1.3 roadmap](TODO.md#13-roadmap) covers application updates and rollback, local linting and GitHub checks, a shared transparent-PNG logo library with separate TV4/TV4 Play/SVT/SVT Play identities, and private recently played media history with posters and album artwork. These remain pending; current uploads are JPG-only and no media-history view is included yet.
+The [1.3 roadmap](TODO.md#13-roadmap) covers application updates and rollback, local linting and GitHub checks, a shared transparent-PNG logo library with separate TV4/TV4 Play/SVT/SVT Play identities, and private recently played media history with posters and album artwork. Current uploads are JPG-only and no media-history view is included yet.
 
 ## What is included
 
@@ -39,9 +41,9 @@ After configuring your connections and reviewing the display targets, enable liv
 docker compose -f deploy/docker/compose.yaml -f deploy/docker/compose.live.yaml up -d --build
 ```
 
-On Windows, `./media-wall-start.ps1` starts preview mode; `./media-wall-start.ps1 -Live` enables live operation. Running the base Compose configuration alone returns the service to preview mode.
+On Windows, `./media-wall-start.ps1` starts preview mode for an unmanaged install; `./media-wall-start.ps1 -Live` enables live operation. After a managed upgrade, it retains the pinned image and current mode; use `-Preview` to explicitly return to preview. Running the base Compose configuration alone returns to preview and bypasses any lifecycle image pin.
 
-The supplied configuration binds only to this computer at `127.0.0.1:8084`. It is not directly reachable from another device or Home Assistant on another host. Remote access needs a separately reviewed deployment/network configuration. See [Docker operation](docs/docker-preview.md) and [native VM installation](docs/vm-installation.md).
+The supplied configuration binds only to this computer at `127.0.0.1:8084`. Remote access needs a separately reviewed deployment/network configuration. See [Docker operation](docs/docker-preview.md) and [native VM installation](docs/vm-installation.md). For native guests, use the [scripted update workflow](docs/upgrades.md#scripted-native-updates).
 
 ## Displays and optional companion
 
@@ -51,15 +53,19 @@ The [Home Assistant companion guide](integrations/home_assistant/README.md) expl
 
 ## Data, backups and updates
 
+The admin **Updates & recovery** screen offers one-click installation of prepared updates, complete backups and recovery from a selected backup. A separate host worker keeps operations running through application restarts. Follow the [one-time host setup](docs/upgrades.md#one-click-admin-maintenance) for Docker or native LXC; existing installations need this bootstrap before the GUI controls become available.
+
 Docker stores accounts, sessions, settings and cached data in `.local/docker-preview/data`, mounted at `/data`. Keep this directory private. Container recreation retains it.
 
-Before updating, stop this project's container and make a private copy of that entire directory:
+Follow the [application upgrade and recovery guide](docs/upgrades.md) for staged upgrades, HTTP health checks and rollback with matching data. Build a distinct reviewed image first; the helper backs up stopped data and restores the previous image/data on failed activation. Routine start/stop helpers retain the pinned image after a managed upgrade.
+
+For an independent manual backup, stop this project's container and make a private copy of that entire directory:
 
 ```sh
 docker compose -f deploy/docker/compose.yaml stop preview
 ```
 
-After copying the stopped data to a backup location outside Git, pull the reviewed source and rebuild with the appropriate preview or live command above. Restore data only while the container is stopped. Never commit backups, credentials, sessions or runtime state. This repository does not provide an upgrade procedure for the retired `docker/compose.yml` installation.
+After copying stopped data to a private backup location outside Git, restart with the same deployment configuration and mode. Restore data only while stopped. Never commit backups, credentials, sessions or runtime state. This repository does not provide an upgrade procedure for the retired `docker/compose.yml` installation.
 
 ## Development and verification
 
@@ -80,4 +86,4 @@ For a native LXC/VM installation with a forgotten administrator password, run `s
 
 ## Repository and attribution
 
-This repository contains Media Wall Platform 1.3.0. The 1.2.0 source replacement retained the earlier Git history. It reuses the original engine and renderer; provenance is recorded in [the reuse manifest](docs/reuse-manifest.json). Retain bundled third-party licenses and attribution. A project-wide license decision and public/HACS distribution remain future work.
+This repository contains Media Wall Platform 1.4.0. The 1.2.0 source replacement retained the earlier Git history. It reuses the original engine and renderer; provenance is recorded in [the reuse manifest](docs/reuse-manifest.json). Retain bundled third-party licenses and attribution. A project-wide license decision and public/HACS distribution remain future work.

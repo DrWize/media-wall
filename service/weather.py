@@ -4,7 +4,7 @@ import copy
 import math
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import requests
 
@@ -70,6 +70,46 @@ def normalize(state, forecast):
         result[key] = number(attrs.get(key))
     for key in ('wind_speed', 'wind_gust_speed'):
         result[key] = wind_ms(attrs.get(key), attrs.get('wind_speed_unit'))
+    return result
+
+
+def snow_days(hourly, zone_name):
+    """Estimate fresh snow once in the backend, only for complete hourly local days.
+
+    HA hourly timestamps start precipitation periods. An adjacent one-hour
+    timestamp is required, including at the next midnight, to reject coarse
+    or incomplete forecasts. Use UTC durations so DST days have 23/25 hours.
+    """
+    zone = ZoneInfo(zone_name)
+    rows = []
+    for item in hourly:
+        stamp = timestamp(item.get('datetime'))
+        if stamp:
+            rows.append((datetime.fromisoformat(stamp).astimezone(timezone.utc), item))
+    rows.sort(key=lambda pair: pair[0])
+    result = {}
+    for date in {stamp.astimezone(zone).date() for stamp, _ in rows}:
+        start = datetime.combine(date, datetime.min.time(), zone).astimezone(timezone.utc)
+        end = datetime.combine(date + timedelta(days=1), datetime.min.time(), zone).astimezone(timezone.utc)
+        selected = [(i, stamp, item) for i, (stamp, item) in enumerate(rows) if start <= stamp < end]
+        complete = len(selected) == int((end-start).total_seconds()/3600)
+        snow = 0.0
+        mixed = False
+        for offset, (i, stamp, item) in enumerate(selected):
+            amount = number(item.get('precipitation'))
+            condition = item.get('condition')
+            valid = amount is not None and amount >= 0
+            complete = complete and stamp == start + timedelta(hours=offset)
+            complete = complete and i+1 < len(rows) and rows[i+1][0]-stamp == timedelta(hours=1)
+            complete = complete and valid and (amount == 0 or condition in (
+                'rainy', 'pouring', 'lightning-rainy', 'snowy', 'snowy-rainy', 'hail'))
+            if valid and amount > 0:
+                if condition == 'snowy':
+                    snow += amount  # Estimated 10:1 snow/water ratio: 1 mm -> 1 cm.
+                else:
+                    mixed = True
+        result[date.isoformat()] = {'complete': bool(complete), 'snow_expected': snow > 0,
+                                   'snow_cm': round(snow, 4) if complete else None, 'mixed': mixed}
     return result
 
 

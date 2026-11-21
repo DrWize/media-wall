@@ -10,6 +10,8 @@ from pathlib import Path
 import subprocess
 import sys
 import tarfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 def main():
@@ -19,8 +21,12 @@ def main():
     if any(Path(p).exists() for p in ('/opt/media-wall', '/etc/media-wall', '/var/lib/media-wall')):
         sys.exit('Refusing an existing native installation.')
     source = Path(__file__).resolve().parents[1]
-    scripts = Path('/tmp/native-scripts')
-    scripts.mkdir()
+    scripts = Path('/tmp/native-test/deploy/native')
+    scripts.mkdir(parents=True)
+    health_script = scripts.parents[1] / 'scripts/check-health.py'
+    health_script.parent.mkdir()
+    health_script.write_bytes((source / 'scripts/check-health.py').read_bytes())
+    os.environ['MEDIA_WALL_HEALTH_TIMEOUT'] = '3'
     for path in (source / 'deploy/native').iterdir():
         if path.is_file():
             (scripts / path.name).write_bytes(path.read_bytes().replace(b'\r\n', b'\n'))
@@ -67,9 +73,11 @@ sys.exit(code)
     if subprocess.run(['id', 'media-wall'], capture_output=True).returncode:
         subprocess.run(['groupadd', '--system', 'media-wall'], check=True)
         subprocess.run(['useradd', '--system', '--gid', 'media-wall', 'media-wall'], check=True)
-    for release in ('r1', 'r2'):
+    for release in ('r1', 'r2', 'broken'):
         root = Path('/opt/media-wall/releases') / release
         (root / '.venv/bin').mkdir(parents=True)
+        (root / 'service').mkdir()
+        (root / 'service/version.py').write_text(f"VERSION = '{release}'\n")
         # A native runtime symlink must stay inside the backed-up interpreter tree.
         interpreter = Path('/opt/media-wall/python/python')
         if not interpreter.exists():
@@ -79,6 +87,24 @@ sys.exit(code)
     Path('/etc/media-wall/display-service.yaml').write_text('media: {sources: []}\n')
     data = Path('/var/lib/media-wall/settings.json')
     data.write_text('{"synthetic":true}')
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            release = Path('/opt/media-wall/current').resolve().name
+            if release == 'broken':
+                data.write_text('{"failed_migration":true}')
+            status = 503 if release == 'broken' or not read_state()['active'] else 200
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(json.dumps({'service_version': release, 'setup_required': False,
+                                        'authenticated': False}).encode() if self.path == '/api/auth/status'
+                             else b'<html>Fixture login</html>')
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(('127.0.0.1', 0), HealthHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    health_url = f'http://127.0.0.1:{server.server_port}'
     Path('/var/lib/media-wall/sessions.json').write_text('{"fixture":"session"}')
     # The reset helper uses the active release's CLI. Record its exact arguments.
     interpreter.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > /tmp/native-python-args\nid -u > /tmp/native-python-uid\nexit 0\n')
@@ -139,13 +165,62 @@ sys.exit(code)
         assert not read_state()['calls']
     results.append('archive allowlist rejects similarly named paths before service stop')
     state(True)
+    run('backup.sh', '/tmp/native-backups/before-r2.tar.gz')
     run('activate.sh', 'r2', '--preview-only')
-    run('rollback.sh', 'r1', '/tmp/native-backups/rollback.tar.gz')
+    data.write_text('{"new_schema":true}')
+    run('rollback.sh', '/tmp/native-backups/before-r2.tar.gz', '/tmp/native-backups/rollback.tar.gz', health_url)
     assert Path('/opt/media-wall/current').resolve().name == 'r1'
+    assert data.read_text() == '{"synthetic":true}'
     assert Path('/etc/systemd/system/media-wall.service.d/staging.conf').exists()
     run('activate.sh', 'r2')
     assert not Path('/etc/systemd/system/media-wall.service.d/staging.conf').exists()
     results.append('release switch/rollback preserves preview mode; explicit activation removes preview override')
+    for active in (False, True):
+        for preview in (False, True):
+            run('activate.sh', 'r1', *(['--preview-only'] if preview else []))
+            state(active)
+            archive = f'/tmp/native-backups/upgrade-{active}-{preview}.tar.gz'
+            unit = Path('/etc/systemd/system/media-wall.service').read_bytes()
+            run('upgrade.sh', 'r2', archive, health_url)
+            assert Path('/opt/media-wall/current').resolve().name == 'r2'
+            assert read_state()['active'] == active
+            assert Path('/etc/systemd/system/media-wall.service.d/staging.conf').exists() == preview
+            assert Path('/etc/systemd/system/media-wall.service').read_bytes() == unit
+            run('upgrade.sh', 'broken', f'/tmp/native-backups/failure-{active}-{preview}.tar.gz', health_url, success=False)
+            assert Path('/opt/media-wall/current').resolve().name == 'r2'
+            assert data.read_text() == '{"synthetic":true}'
+            assert read_state()['active'] == active
+            assert Path('/etc/systemd/system/media-wall.service.d/staging.conf').exists() == preview
+    results.append('healthy upgrades and failed-health recovery restore matching data and preserve both modes/service states')
+    # Exercise the host worker against the same disposable native fixtures.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('native_maintenance_worker', source / 'scripts/maintenance-worker.py')
+    host = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(host)
+    subprocess.run([sys.executable, str(source / 'scripts/install-maintenance.py'), '--backend', 'native'], check=True, capture_output=True)
+    host.ROOT = Path('/opt/media-wall-maintenance')
+    for release in ('r1', 'r2', 'broken'):
+        Path('/opt/media-wall/releases', release, 'service/maintenance.py').write_text('PROTOCOL_VERSION = 1\n')
+    worker_config = json.loads(Path('/etc/media-wall-maintenance/config.json').read_text())
+    worker_config['url'] = health_url
+    worker = host.Worker(worker_config)
+    for release in ('r1', 'r2', 'broken'):
+        worker.register(release, '/opt/media-wall/releases/' + release)
+    state(True)
+    worker.execute({'action':'backup', 'target':'', 'request_id':'a'*32})
+    assert worker.operation['state'] == 'succeeded', worker.operation
+    worker.execute({'action':'update', 'target':'r1', 'request_id':'b'*32})
+    assert worker.operation['state'] == 'succeeded', worker.operation
+    worker.execute({'action':'restore', 'target':'a'*32, 'request_id':'c'*32})
+    assert worker.operation['state'] == 'succeeded', worker.operation
+    assert Path('/opt/media-wall/current').resolve().name == 'r2'
+    worker.execute({'action':'update', 'target':'broken', 'request_id':'d'*32})
+    assert worker.operation['state'] == 'failed', worker.operation
+    assert 'recovered and checked' in worker.operation['message']
+    assert data.read_text() == '{"synthetic":true}'
+    assert read_state()['active']
+    results.append('native host worker backup/update/restore/failed-update recovery and exact installed identity checks')
+    server.shutdown()
     print(json.dumps({'passed': results, 'systemctl': 'simulated', 'runtime_install': 'not exercised'}, indent=2))
 
 

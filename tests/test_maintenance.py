@@ -1,0 +1,230 @@
+import http.cookiejar
+import io
+import importlib.util
+import json
+import os
+from pathlib import Path
+import tempfile
+import tarfile
+import time
+import subprocess
+import sys
+import unittest
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
+from urllib.request import build_opener, HTTPCookieProcessor, ProxyHandler, Request
+
+from service import maintenance
+from service.settings import SettingsStore
+from service.web import start_preview
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('maintenance_worker', ROOT / 'scripts/maintenance-worker.py')
+host = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(host)
+
+
+class MaintenanceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.exchange = self.root / 'exchange'
+        (self.exchange / 'requests').mkdir(parents=True)
+        self.env = patch.dict(os.environ, MEDIA_WALL_MAINTENANCE_DIR=str(self.exchange))
+        self.env.start(); self.addCleanup(self.env.stop)
+        self.worker = host.Worker({'backend':'native', 'state':str(self.root / 'state'),
+                                  'exchange':str(self.exchange), 'url':'http://127.0.0.1:1'})
+        self.worker.catalog = [{'id':'candidate', 'label':'candidate'}]
+        self.worker.publish()
+
+    def request(self, action='backup', target='', identifier='a'*32):
+        return {'action': action, 'target': target, 'request_id': identifier}
+
+    def test_one_atomic_request_duplicate_id_and_competing_click(self):
+        request = self.request()
+        maintenance.submit(request)
+        maintenance.submit(request)
+        with self.assertRaisesRegex(ValueError, 'queued'):
+            maintenance.submit(self.request(identifier='b'*32))
+        self.worker.execute = Mock()
+        self.worker.consume()
+        self.worker.execute.assert_called_once_with(request)
+        maintenance.submit(request)
+        self.worker.consume()
+        self.worker.execute.assert_called_once()
+
+    def test_offline_and_interrupted_disable_actions(self):
+        value = maintenance.status(); value['heartbeat'] = time.time() - 30
+        host.write_json(self.exchange / 'status.json', value)
+        with self.assertRaisesRegex(ValueError, 'offline'):
+            maintenance.submit(self.request())
+        self.worker.operation = {'id':'c'*32, 'state':'interrupted'}
+        self.worker.publish()
+        with self.assertRaisesRegex(ValueError, 'requires host recovery'):
+            maintenance.submit(self.request())
+
+    def test_arbitrary_paths_commands_and_unregistered_ids_rejected(self):
+        for action, target in [('shell',''), ('update','../../etc/passwd'), ('restore','unknown'), ('backup','candidate')]:
+            with self.subTest(action=action, target=target), self.assertRaises(ValueError):
+                maintenance.submit(self.request(action, target))
+        with self.assertRaises(ValueError):
+            maintenance.submit({**self.request(), 'command':'arbitrary'})
+
+    def test_low_disk_fails_before_host_command(self):
+        self.worker.check_space = Mock(side_effect=ValueError('Insufficient free space'))
+        self.worker.command = Mock()
+        self.worker.refresh_catalog = Mock()
+        self.worker.execute(self.request())
+        self.worker.command.assert_not_called()
+        self.assertEqual(self.worker.operation['state'], 'failed')
+        self.assertIn('Insufficient', self.worker.operation['message'])
+
+    def test_native_backup_reserves_one_snapshot_on_destination(self):
+        entry = Mock()
+        entry.is_file.return_value = True
+        entry.is_symlink.return_value = False
+        entry.stat.return_value.st_size = 256 * 1024**2
+        with patch.object(Path, 'rglob', return_value=[entry]), patch.object(host.shutil, 'disk_usage') as usage:
+            usage.return_value.free = 1100 * 1024**2
+            self.worker.check_space('backup')
+            usage.assert_called_once_with(self.worker.backups)
+            with self.assertRaisesRegex(ValueError, 'recovery'):
+                self.worker.check_space('update')
+            usage.return_value.free = 1000 * 1024**2
+            with self.assertRaisesRegex(ValueError, 'backup destination'):
+                self.worker.check_space('backup')
+
+    def test_backup_checksum_rejected_before_restore(self):
+        archive = self.root / 'backup'; archive.write_text('initial')
+        host.write_json(self.worker.backups / 'test.json', {'hashes':{str(archive):host.digest(archive)}})
+        archive.write_text('corrupt')
+        with self.assertRaisesRegex(ValueError, 'checksum'):
+            self.worker.backup_record('test')
+
+    def test_native_backup_download_and_reimport_preserve_verified_identity(self):
+        archive = self.worker.backups / 'fixture.tar.gz'
+        with tarfile.open(archive, 'w:gz') as backup:
+            for name in ('etc/media-wall', 'var/lib/media-wall'):
+                member = tarfile.TarInfo(name)
+                member.type = tarfile.DIRTYPE
+                backup.addfile(member)
+            member = tarfile.TarInfo('opt/media-wall/current')
+            member.type = tarfile.SYMTYPE
+            member.linkname = '/opt/media-wall/releases/fixture'
+            backup.addfile(member)
+        checksum = Path(str(archive) + '.sha256')
+        checksum.write_bytes(f'{host.digest(archive)}  {archive.name}\n'.encode())
+        host.write_json(Path(str(archive) + '.pending'), {
+            'release': 'fixture', 'created': '2026-11-21T09:38:44+00:00', 'source': 'fixture-host'})
+        self.worker.inventory_backups()
+        output = io.BytesIO()
+        send = Mock()
+        self.worker.transfer(io.BytesIO(b'{"action":"download","id":"fixture"}\n'), output, send)
+        self.assertIn('fixture-host-fixture-', send.call_args.args[0]['filename'])
+        data = output.getvalue()
+        self.assertEqual(data, archive.read_bytes())
+        archive.unlink()
+        checksum.unlink()
+        self.worker.refresh_catalog()
+        self.assertEqual(self.worker.backup_catalog, [])
+        header = json.dumps({'action': 'upload', 'size': len(data)}).encode() + b'\n'
+        for invalid in (data[:-1], bytes([data[0] ^ 1]) + data[1:]):
+            with self.assertRaises(ValueError):
+                self.worker.transfer(io.BytesIO(header + invalid), io.BytesIO(), Mock())
+            self.assertFalse(archive.exists())
+            self.assertFalse(list(self.worker.backups.glob('*.upload*')))
+        self.worker.transfer(io.BytesIO(header + data), io.BytesIO(), send)
+        self.assertEqual(send.call_args.args[0]['source'], 'fixture-host')
+        self.assertEqual(self.worker.backup_record('fixture')['release'], 'fixture')
+        self.assertEqual(self.worker.backup_catalog[0]['id'], 'fixture')
+
+    def test_status_write_retries_windows_sharing_violation(self):
+        replace = host.os.replace
+        attempts = []
+        def busy_once(source, target):
+            attempts.append(target)
+            if len(attempts) == 1:
+                raise PermissionError('Synthetic sharing violation')
+            replace(source, target)
+        with patch.object(host.os, 'replace', side_effect=busy_once):
+            host.write_json(self.root / 'shared.json', {'ok':True})
+        self.assertEqual(len(attempts),2)
+        self.assertEqual(host.read_json(self.root/'shared.json'),{'ok':True})
+
+    def test_restarted_worker_blocks_interrupted_operation_without_replaying_it(self):
+        host.write_json(self.worker.state/'operation.json', {'id':'a'*32,'action':'update','state':'running','stages':[]})
+        config=self.root/'worker.json'; host.write_json(config,self.worker.config)
+        process=subprocess.Popen([getattr(sys,'_base_executable',sys.executable),str(ROOT/'scripts/maintenance-worker.py'),
+                                  '--config',str(config),'run'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(100):
+                value=maintenance.status()
+                if (value.get('operation') or {}).get('state')=='interrupted': break
+                time.sleep(.05)
+            self.assertEqual(value['operation']['state'],'interrupted')
+            with self.assertRaisesRegex(ValueError,'host recovery'):
+                maintenance.submit(self.request(identifier='b'*32))
+        finally:
+            process.terminate(); process.wait(timeout=5)
+
+    def test_failure_and_recovery_results_and_identity_check(self):
+        self.worker.check_space = Mock()
+        self.worker.command = Mock(return_value=['synthetic'])
+        self.worker.identity = Mock(return_value='old')
+        self.worker.refresh_catalog = Mock()
+        for output, code, expected in [(['RECOVERY: healthy\n'],1,'failed'), (['RECOVERY: failed\n'],1,'interrupted'), ([],0,'succeeded')]:
+            process=Mock(stdout=output, pid=123); process.wait.return_value=code
+            with patch.object(host.subprocess, 'Popen', return_value=process):
+                self.worker.execute(self.request(identifier=os.urandom(16).hex()))
+            self.assertEqual(self.worker.operation['state'],expected)
+
+    def test_api_requires_admin_and_csrf_and_accepts_only_fixed_actions(self):
+        store = SettingsStore(self.root / 'data', ROOT / 'config/vm-web.example.yaml', {})
+        server = start_preview(0, '127.0.0.1', settings=store)
+        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_port}'
+        client = build_opener(ProxyHandler({}), HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        def call(path, data=None, csrf=None):
+            headers={'Content-Type':'application/json'}
+            if csrf: headers['X-CSRF-Token']=csrf
+            with client.open(Request(url+path, data=json.dumps(data).encode() if data is not None else None, headers=headers)) as response:
+                return response.status, response.read()
+        with self.assertRaises(HTTPError) as caught: call('/api/maintenance')
+        self.assertEqual(caught.exception.code,401)
+        with self.assertRaises(HTTPError) as caught: call('/api/maintenance/backup?id=fixture')
+        self.assertEqual(caught.exception.code,401)
+        _, raw = call('/api/auth/setup', {'username':'fixture-admin','password':'synthetic-test-password'})
+        csrf=json.loads(raw)['csrf']
+        with self.assertRaises(HTTPError) as caught: call('/api/maintenance',self.request())
+        self.assertEqual(caught.exception.code,403)
+        with self.assertRaises(HTTPError) as caught:
+            client.open(Request(url+'/api/maintenance/backup', data=b'archive'))
+        self.assertEqual(caught.exception.code,403)
+        with self.assertRaises(HTTPError) as caught:
+            client.open(Request(url+'/api/maintenance/backup?id=fixture',
+                                headers={'Host':'lan.example', 'X-Forwarded-Proto':'https'}))
+        self.assertEqual(caught.exception.code,403)
+        broker = Mock()
+        broker.__enter__ = Mock(return_value=broker)
+        broker.__exit__ = Mock(return_value=False)
+        broker.makefile.return_value = io.BytesIO(b'{"size":7,"filename":"fixture.tar.gz"}\narchive')
+        with patch.object(maintenance, 'transfer_socket', return_value=broker):
+            self.assertEqual(call('/api/maintenance/backup?id=fixture'), (200, b'archive'))
+        broker.makefile.return_value = io.BytesIO(b'{"ready":true}\n{"id":"fixture"}\n')
+        with patch.object(maintenance, 'transfer_socket', return_value=broker):
+            with client.open(Request(url+'/api/maintenance/backup', data=b'archive',
+                                     headers={'X-CSRF-Token':csrf})) as response:
+                self.assertEqual(response.status, 201)
+                self.assertEqual(json.load(response), {'id':'fixture'})
+        self.assertEqual(call('/api/maintenance', self.request(), csrf)[0],202)
+        self.assertIn(b'Install update',call('/maintenance')[1])
+        # Display-only cookies and a valid CSRF token never grant admin access.
+        anonymous=build_opener(ProxyHandler({}))
+        with self.assertRaises(HTTPError) as caught:
+            anonymous.open(Request(url+'/api/maintenance',data=json.dumps(self.request()).encode(),headers={'Cookie':'wall_fixture=display-token','X-CSRF-Token':csrf,'Content-Type':'application/json'}))
+        self.assertEqual(caught.exception.code,401)
+
+
+if __name__ == '__main__':
+    unittest.main()

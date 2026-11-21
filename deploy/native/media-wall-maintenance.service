@@ -1,0 +1,18 @@
+[Unit]
+Description=Media Wall host maintenance worker
+After=local-fs.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/media-wall-maintenance
+ExecStart=/usr/bin/python3 /opt/media-wall-maintenance/scripts/maintenance-worker.py --config /etc/media-wall-maintenance/config.json run
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+UMask=0077
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+[Install]
+WantedBy=multi-user.target

@@ -2,9 +2,45 @@
 
 Created 2026-10-09. The original production project has its own independent roadmap.
 
-## Current work - 2026-11-17
+## Current work - 2026-11-21
 
-- Room-centred device and media-wall presentation (2026-11-17): Homes & rooms now groups editable room cards by home, shows recognizable device-family chips, media walls in each room and a deliberate Unassigned section. Manufacturer/model hints from Home Assistant are retained for recognition and search, duplicate friendly names are warned, and technical entity IDs moved behind Device details. Displays now shows all media walls grouped by physical home/room, including multiple walls per room, explicit-player/follow-room status and selected player chips; Add media wall from a room preselects that location without changing player selection rules. Add room immediately opens that room's player manager and focuses its editable name instead of silently adding a card. Room/home creation and inline screen-room creation use LAN-safe fallback IDs when `crypto.randomUUID` is unavailable on a plain-HTTP address. All 285 Python tests (two intentional skips) and all 19 JavaScript suites pass. Browser visual acceptance remains user-owned.
+- Windows native updater streams bounded command output and reports quiet periods. New packages show separate runtime, dependency and test stages plus Python test names and JavaScript suite names. Older jobs retain stage-only compatibility. Live deployment acceptance is pending.
+
+- Bumped the application and Docker image tag to 1.4.0. Native candidate `1.4.0-20261121.97.1` includes the footer build timestamp fix.
+
+- Docker images and native release bundles now record the build timestamp in UTC. The admin footer displays Stockholm local time with CET or CEST. Verified winter, summer, midnight rollover, missing metadata, and preservation through a disposable native install with simulated dependency setup. Live acceptance on `.97` is pending.
+
+- Added a release description catalog to the Windows updater menu and listings. Descriptions start with the next release after `1.3.0-20261121.97.3`.
+
+- Replaced the top menu with **Media preview**, **Manage**, and **Maintenance**, with a second row of bookmarkable destinations. Chromium verified direct links, reload and history, keyboard access, first-run gating, draft resume and cancellation, and display access in isolated Docker. See [navigation priorities and evidence](docs/navigation-priorities.md).
+
+- Added a shared top menu for User preview, Setup, Admin and Updates & recovery. Isolated Docker and Chromium checks covered keyboard traversal, onboarding redirects, display scoping, room and player persistence, and full backup and restore with a host worker. See [navigation priorities and evidence](docs/navigation-priorities.md). Live acceptance on `.97` is pending.
+
+- Native updater now distinguishes guest preflight failures from SSH connection failures and reports required versus available storage before deployment.
+
+- Native maintenance backup transfer adds authenticated downloads and verified re-import with source information, an explicit restore confirmation, and retained private checksum records. See docs/verification.md for transfer tests and guest rollout status.
+
+- Standalone native backups now reserve space for one streamed archive plus headroom on the backup destination. Update and restore retain their recovery-space checks.
+
+- Installed the native web maintenance worker on `192.168.1.97`. The Windows SSH updater now bootstraps a missing worker after GUI-capable updates and verifies the existing worker reports the active release.
+
+- Native updater staging mismatch (2026-11-21): the older RC installer omitted files required by the installed manifest check. Use a newly packaged release with the current installer. The version menu suppresses leftover staged directories unless their verification receipt matches the selected archive.
+
+- Windows native updater hardening (2026-11-21): added a persistent IPv4/IPv6/hostname setting with strict SSH host-key checking, guarded pending-job resumption by its saved destination, fixed a transient systemd completion race and verified the safety snapshot before native restore. Isolated test evidence is in docs/verification.md. Real systemd upgrade, restore and reboot acceptance remain open.
+
+- Selectable .97 releases (2026-11-20): double-click/no-argument startup opens a numbered version menu. Lists compatible local packages and read-only server backup inventory, with Install/Restore choices and cancel. Restore validates the selected checksum/archive, restores matching code/data, takes a new safety backup and supports switching back again. Blocks known earlier releases/lower application versions from direct installation over newer data. Added read-only `-ListVersions` and explicit `-RestoreBackup`; transferred restore helpers normalize Windows line endings. Live read-only listing verified; no release was activated or restored in this work. Evidence is in docs/verification.md.
+
+- Repeatable .97 deployment script (2026-11-20): added `scripts/update-lxc.ps1` and double-click `update-lxc.cmd`, with a standard-library controller and fixed-target remote job. Verifies source manifest/checksums and safe extraction, records explicit package selections and job status, preserves SSH host verification, uses detached systemd jobs and deployment locks, reuses native installation/tests/backup/upgrade/recovery, and checks installed identity/content/health. Local-only `-ValidateOnly` is available. Isolated orchestration tests and PowerShell lint evidence are in docs/verification.md. Script creation does not deploy to .97 or complete real LXC/reboot acceptance.
+
+- One-click maintenance GUI (2026-11-20): added Updates & recovery with prepared-update installation, complete backup and selected-backup restore; persistent progress, restart/reconnect, idempotent request retry and visible restore warnings. Separate host workers reuse Docker/native lifecycle helpers, keep privileged state outside app data, validate immutable releases/backups and block interrupted operations pending host reconciliation. Added standalone Docker backup, fixed dynamic-port retention and delayed success until recovery inventory is ready. Packaged native systemd and Docker host setup, including a hidden Windows logon task. Isolated Python, JavaScript, real Docker/Chromium and simulated-systemd worker evidence is recorded in docs/verification.md. No .97 activation, publication, real systemd/reboot or Windows scheduled-task acceptance claimed.
+
+- Release preparation (2026-11-20): reconciled the November 17 published room-grouped setup, device metadata and plain-HTTP room/home ID fixes from local publication commit b7d38d0 with the newer weather and lifecycle work. Preserved pre-reconciliation files under ignored .local/release-review-20261120. Combined source: 295 Python tests (two intentional skips), all 19 JavaScript suites, 16 synthetic Chromium weather scenarios and both Compose configurations passed. Preparing source-only candidate 1.3.0-rc.20261120.1; no remote publication or runtime activation. See docs/release-candidate-20261120.md.
+
+- Completed interrupted snow/UV work (2026-11-19): English/Swedish estimated fresh snow in cm from complete snowy hourly periods, explicit unavailable estimates for incomplete days, mixed-day total precipitation in mm, conditional icons and UV today/tomorrow (hidden only when both known values are below 3). Reuses shared backend summary and browser/native renderers. Fixed browser grid overlap and compact landscape layout. 295 Python tests (two intentional skips), all 19 JavaScript suites and 16 headless Chromium layout scenarios passed. Real disposable Docker recovery and simulated-systemd native recovery passed again. No live deployment or publication; actual LXC/reboot and physical-panel acceptance remain open. See docs/verification.md for evidence and browser reproduction.
+
+- Weather-aware precipitation labels (2026-11-18): today/tomorrow independently use Rain, Snow, Sleet or Hail from their daily condition, with Precipitation fallback; Swedish equivalents included. Provider totals stay in mm, with no snow-depth inference. Shared browser and native renderers updated; native amount cards reserve two lines for labels. Docker: 29 focused Python checks passed; both JavaScript weather suites passed. Synthetic browser preview prepared, but browser host unavailable; visual/hardware acceptance and deployment remain pending. See docs/verification.md.
+
+- Application lifecycle (2026-11-18): added staged native upgrade with HTTP/version/login verification and automatic full-snapshot recovery, matching-data native rollback with a safety backup, and a Docker CLI workflow with immutable image IDs, private checksummed data snapshots and automatic image/data recovery. Preserve preview/live mode and running/stopped state. Docker start/stop helpers honor the pinned deployment. Real disposable Docker tests passed upgrade, broken-migration recovery, rollback, corrupt-backup rejection and settings/admin-session/restart persistence in synthetic preview/live scenarios. Native Bash/filesystem/HTTP tests passed with simulated systemd across both modes/service states; no native guest, production deployment or reboot acceptance performed. Operator steps: docs/upgrades.md. Final regression evidence is recorded in docs/verification.md.
 
 - Legacy onboarding/screen-step repair (2026-11-17): preserve completed setup when recreating an administrator on a configured legacy install, recover incomplete saved onboarding when an existing display has no active draft, normalize inherited empty/unknown playback types to generic media, and render screen-step movement immediately so visible/internal steps cannot diverge. Exact `.97` diagnosis: pre-upgrade settings had one display and no onboarding; password recreation produced incomplete onboarding, its Plex player had an empty type, the first save failed, and the second click emitted the misleading room error while Step 1 remained visible. Verification: 285 Python tests (two intentional skips), all 19 JavaScript suites, Compose validation, empty-room Step 2/create-room UI and focused migration regressions passed. Named LXC activated release 1.3.0-58a6f99 after checksum-verified backup and exact private-copy migration; live API reports onboarding complete, account/connections/display/media match the backup, display-scoped access works, three players normalize, ownership is correct and systemd is active with zero restarts. Browser refresh/visual acceptance remains user-owned.
 
@@ -24,15 +60,15 @@ Created 2026-10-09. The original production project has its own independent road
 
 ## 1.3 roadmap
 
-Version 1.3.0 is a roadmap/version update. Every unchecked item below is planned, not implemented or accepted. This roadmap supersedes earlier VM-only direction; historical evidence remains below.
+Version 1.3.0 introduced this roadmap. Unchecked items can include partial implementation with acceptance still outstanding; see the current-work evidence above. This roadmap supersedes earlier VM-only direction; historical evidence remains below.
 
 ### 1. Docker and native LXC application lifecycle
 
 - [ ] Keep Docker primary for development, automated tests and distribution; use the same engine/setup UI for native Debian in unprivileged Proxmox LXC under systemd, without nested Docker.
 - [ ] Support application installation, persistent settings/data, consistent backups, health verification and rollback in both deployment modes. Exclude Debian OS upgrades, Proxmox upgrades and host maintenance; check/document installation prerequisites only.
 - [ ] Use tagged GitHub releases for production application updates; provide optional main/development tracking and read-only repository access while private. Do not overwrite an active native installation with git pull.
-- [ ] Docker: prepare a versioned image, back up stopped data, recreate with the same storage/mode, verify health, and restore the previous image plus matching backup on failed activation.
-- [ ] LXC: prepare separate versioned application directories and Python environments, back up stopped data, switch the active release, restart systemd, verify health and support rollback with matching data.
+- [x] Docker: prepare a versioned image, back up stopped data, recreate with the same storage/mode, verify health, and restore the previous image plus matching backup on failed activation. Implemented CLI workflow and real isolated container regression; remote/custom deployments remain separate.
+- [ ] LXC: prepare separate versioned application directories and Python environments, back up stopped data, switch the active release, restart systemd, verify health and support rollback with matching data. Helpers implemented and simulated-systemd recovery passed; real guest acceptance still required.
 - [ ] Validate LXC fresh install, permissions, service/reboot persistence, updates, failed activation and backup restoration on a separately named test guest before claiming LXC support.
 
 ### 2. Local checks and GitHub validation

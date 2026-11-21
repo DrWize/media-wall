@@ -22,6 +22,10 @@ async function initialize() {
   byId('intro').textContent = setup ? 'Choose your username and password to get started.' : 'Sign in to your Media Wall.';
   byId('username').autocomplete = setup ? 'off' : 'username';
   byId('password').autocomplete = setup ? 'new-password' : 'current-password';
+  if (setup) {
+    byId('username').minLength = 3;
+    byId('password').minLength = 10;
+  }
 }
 byId('form').onsubmit = async event => {
   event.preventDefault(); byId('status').textContent = 'Checking…';

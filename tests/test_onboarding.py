@@ -453,6 +453,17 @@ class OnboardingAPITests(unittest.TestCase):
             self.assertTrue(self.store.setup_required())
         csrf = self.setup()
         self.assertIn(b'Connect your', self.request('/setup.js')[0])
+        for path in ('/', '/admin', '/setup', '/maintenance'):
+            body, response = self.request(path)
+            expected = '/maintenance' if path == '/maintenance' else '/setup'
+            self.assertEqual(response.geturl(), self.url + expected)
+            self.assertIn(b'href="/" data-requires-setup hidden', body)
+            submenu = body.split(b'<nav class="site-nav-secondary"', 1)[1].split(b'</nav>', 1)[0]
+            self.assertNotIn(b'href="/admin"', submenu)
+            current = (b'href="/maintenance" aria-current="page"' if expected == '/maintenance'
+                       else b'id="tab-base" aria-current="page"')
+            self.assertIn(current, submenu)
+        self.assertIn(b'.site-nav', self.request('/site-nav.css')[0])
         with self.assertRaises(HTTPError):
             self.request('/api/auth/setup', {'username': 'other', 'password': 'synthetic-password'})
         self.assertTrue(self.store.verify_admin('testadmin', 'synthetic-password'))
@@ -491,6 +502,23 @@ class OnboardingAPITests(unittest.TestCase):
         status, _ = self.request('/api/auth/status')
         self.assertFalse(json.loads(status)['onboarding_required'])
         self.assertIn(b'Administrator settings', self.request('/admin')[0])
+        for path, current in (
+            ('/', b'href="/" aria-current="page"'),
+            ('/?mode=simulation', b'href="/?mode=simulation" aria-current="page"'),
+            ('/setup', b'id="tab-displays" aria-current="page"'),
+            ('/admin', b'href="/admin" aria-current="page"'),
+            ('/maintenance', b'href="/maintenance" aria-current="page"'),
+        ):
+            body, _ = self.request(path)
+            menu = body.split(b'<nav class="site-nav-primary"', 1)[1].split(b'</nav>', 1)[0]
+            for link in ('/', '/setup?tab=base', '/maintenance'):
+                self.assertIn(f'href="{link}"'.encode(), menu)
+            self.assertEqual(menu.count(b'aria-current="true"'), 1)
+            submenu = body.split(b'<nav class="site-nav-secondary"', 1)[1].split(b'</nav>', 1)[0]
+            self.assertEqual(submenu.count(b'aria-current="page"'), 1)
+            self.assertIn(current, submenu)
+            if path == '/?mode=simulation':
+                self.assertIn(b'<option value="simulation" selected>', body)
 
     def test_tab_apply_restarts_worker_and_rolls_back_failure(self):
         csrf = self.setup()

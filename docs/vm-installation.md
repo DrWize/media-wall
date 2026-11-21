@@ -63,7 +63,7 @@ sudo media-wall-reset-admin
 
 The command clears the administrator account and active web sessions, then restores the service to its prior running or stopped state. It retains connections, displays, media settings and other application data. Open `/login` afterward to create a new administrator account with a password of at least 10 characters.
 
-Paths: /opt/media-wall/releases, private /etc/media-wall, private /var/lib/media-wall. Native helpers support backup/restore/update/rollback; review arguments before operating the new target. Configure update-review environment before using automated checks.
+Paths: /opt/media-wall/releases, private /etc/media-wall, private /var/lib/media-wall. Existing installations should follow the [upgrade/recovery procedure](upgrades.md): stage/test, back up stopped data, preserve installed units/mode, activate and verify HTTP health. Rollback restores a matching snapshot. Configure update-review environment before automated checks.
 
 ## VM acceptance still required
 
@@ -73,4 +73,4 @@ Use the native backup/restore helpers with a synthetic test installation first. 
 
 Local helper regression uses `scripts/verify-native-recovery.py` inside a disposable root container, with temporary native directories and simulated `systemctl`. It exercises real Bash/tar/filesystem operations, never the preview's persistent data. Restore validates archive paths and link destinations before stopping the service, preserves whether it was running, and retains prior config/data privately. Keep backup archives outside `/etc/media-wall`, `/var/lib/media-wall` and `/opt/media-wall`. Restore leaves the existing service/timer enablement unchanged; it does not automatically activate a stopped installation.
 
-No VM has been provisioned or modified by this local preparation.
+The existing `192.168.1.97` Media Wall guest reports KVM and runs Debian 13 under systemd. Use the [fixed-target update workflow](upgrades.md#scripted-update-of-192168197) for that VM. Fresh LXC installation, reboot and recovery acceptance remain tracked above.

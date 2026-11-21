@@ -17,12 +17,14 @@ async function load(status,postResult={}) {
  assert.equal(vm.runInContext('returnPath()',context),link);
  await elements.form.onsubmit({preventDefault(){}});assert.equal(location.destination,link);
  assert.equal(elements['confirm-row'].hidden,true);
+ assert.equal(elements.password.minLength,undefined);
  for(const invalid of ['https://evil.test','//evil.test','/\\evil.test','/login?next=x']) {
   location.search='?next='+encodeURIComponent(invalid);assert.equal(vm.runInContext('returnPath()',context),'/setup');
  }
  const first=await load({authenticated:false,setup_required:true});
  assert.equal(first.elements.title.textContent,'Create your account');
  assert.equal(first.elements['confirm-password'].required,true);
+ assert.equal(first.elements.password.minLength,10);
  first.elements.username.value='fixture';first.elements.password.value='fixture-password';first.elements['confirm-password'].value='different';
  await first.elements.form.onsubmit({preventDefault(){}});
  assert.equal(first.requests.length,1);assert.equal(first.elements.status.textContent,'Passwords do not match.');

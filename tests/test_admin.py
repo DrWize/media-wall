@@ -86,12 +86,12 @@ class AuthenticatedWebTests(unittest.TestCase):
     def test_project_footer_uses_version_and_build_metadata(self):
         from service.version import VERSION, build_date
         self.setup_admin()
-        with patch('service.web.BUILD_DATE', '2026-10-13'):
+        with patch('service.web.BUILD_DATE', '2026-10-13 01:30 CEST'):
             for page in ('/admin', '/setup'):
                 html = self.request(page)[0].decode('utf-8')
                 self.assertIn('DrWize &middot; ', html)
                 self.assertIn('Version ' + VERSION, html)
-                self.assertIn('Built 2026-10-13', html)
+                self.assertIn('Built 2026-10-13 01:30 CEST', html)
                 footer = html.split('<footer class="project-footer">')[1].split('</footer>')[0]
                 self.assertNotIn('&quot;', footer)
                 self.assertEqual(footer.count('project-name'), 1)
@@ -106,8 +106,15 @@ class AuthenticatedWebTests(unittest.TestCase):
         self.assertIn(b'.project-github:focus-visible', css)
         with patch('service.web.BUILD_DATE', 'unavailable'):
             self.assertIn('Built unavailable', self.request('/admin')[0].decode('utf-8'))
-        with patch('service.version.Path.read_text', return_value='{"built_at":"2026-10-12T23:30:00+00:00"}'):
-            self.assertEqual(build_date(), '2026-10-13')
+        for timestamp, local in (
+            ('2026-10-12T23:30:00+00:00', '2026-10-13 01:30 CEST'),
+            ('2026-11-21T13:30:00Z', '2026-11-21 14:30 CET'),
+            ('2026-11-21T13:30:00', 'unavailable'),
+        ):
+            with self.subTest(timestamp=timestamp), patch(
+                'service.version.Path.read_text', return_value=json.dumps({'built_at': timestamp})
+            ):
+                self.assertEqual(build_date(), local)
         with patch('service.version.Path.read_text', side_effect=FileNotFoundError):
             self.assertEqual(build_date(), 'unavailable')
 

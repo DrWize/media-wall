@@ -1,0 +1,70 @@
+.site-nav {
+  box-sizing: border-box;
+  width: 100%;
+  background: #17212c;
+  border-bottom: 1px solid #344457;
+}
+
+.site-nav-primary,
+.site-nav-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px clamp(12px, 3vw, 36px);
+}
+
+.site-nav-secondary {
+  background: #111a24;
+  border-top: 1px solid #344457;
+}
+
+.site-nav [hidden] {
+  display: none;
+}
+
+.site-nav a,
+.site-nav button {
+  flex: 0 0 auto;
+  color: #edf3f8;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.site-nav button {
+  margin-inline-start: auto;
+}
+
+.site-nav a[aria-current] {
+  background: #263d51;
+  border-color: #69869f;
+}
+
+.site-nav a:hover,
+.site-nav button:hover {
+  background: #30485d;
+}
+
+.site-nav a:focus-visible,
+.site-nav button:focus-visible {
+  outline: 2px solid #9bd6ff;
+  outline-offset: 2px;
+}
+
+body.setup-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 3vw, 30px);
+  padding: 0 0 clamp(12px, 4vw, 30px);
+}
+
+.setup-page .wizard {
+  width: min(1100px, calc(100% - 2 * clamp(12px, 4vw, 30px)));
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -14,6 +14,187 @@
   ],
   "project_changes": [
     {
+      "recorded": "2026-11-21",
+      "summary": "Stream native backup downloads and verified re-imports through the existing web admin and isolated host maintenance worker.",
+      "reused_paths": ["service/maintenance.py", "service/web.py", "scripts/maintenance-worker.py", "deploy/native/validate-backup.py"],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-21",
+      "summary": "Correct the storage preflight for standalone native backup while retaining update and restore recovery headroom.",
+      "reused_paths": ["scripts/maintenance-worker.py", "deploy/native/backup.sh", "tests/test_maintenance.py"],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-21",
+      "summary": "Run native host maintenance bootstrap and verify the web bridge after successful SSH updates while retaining existing worker data.",
+      "reused_paths": [
+        "scripts/install-maintenance.py",
+        "scripts/lxc_deploy_remote.py",
+        "scripts/update-lxc.py",
+        "deploy/native/media-wall-maintenance.service"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-21",
+      "summary": "Filter staged releases using existing deployment receipts and rebuild the older candidate with the current native installer.",
+      "reused_paths": [
+        "scripts/build-release.py",
+        "scripts/lxc_inventory.py",
+        "scripts/update-lxc.py",
+        "scripts/lxc_deploy_remote.py",
+        "deploy/native/install.sh"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-21",
+      "summary": "Configurable Windows updater destination, address-bound pending state, race-safe job status and safety snapshot validation before restore.",
+      "reused_paths": [
+        "scripts/update-lxc.py",
+        "scripts/update-lxc.ps1",
+        "scripts/lxc_deploy_remote.py",
+        "deploy/native/rollback.sh",
+        "deploy/native/validate-backup.py",
+        "tests/test_lxc_update.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-20",
+      "summary": "Selectable .97 versions: numbered package/backup menu, read-only live inventory and snapshot restore with safety backup for switching back. Reuses source validation, detached deployment jobs and native rollback; blocks known previous releases and lower application versions from direct installation over newer data.",
+      "reused_paths": [
+        "scripts/update-lxc.py",
+        "scripts/update-lxc.ps1",
+        "scripts/lxc_deploy_remote.py",
+        "scripts/lxc_release.py",
+        "deploy/native/rollback.sh",
+        "deploy/native/validate-backup.py"
+      ],
+      "new_paths": [
+        "scripts/lxc_inventory.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-20",
+      "summary": "Repeatable fixed-target .97 deployment with a PowerShell entry point and double-click launcher. Reuse native staging/tests, backup, upgrade, rollback and HTTP checks; add safe manifest extraction, immutable package selection, detached systemd jobs, receipts and operation locks.",
+      "reused_paths": [
+        "scripts/build-release.py",
+        "scripts/check-health.py",
+        "deploy/native/install.sh",
+        "deploy/native/update.sh",
+        "deploy/native/upgrade.sh",
+        "deploy/native/backup.sh",
+        "deploy/native/rollback.sh"
+      ],
+      "new_paths": [
+        "scripts/update-lxc.ps1",
+        "scripts/update-lxc.py",
+        "scripts/lxc_deploy_remote.py",
+        "scripts/lxc_inventory.py",
+        "scripts/lxc_release.py",
+        "update-lxc.cmd",
+        "tests/test_lxc_update.py"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-20",
+      "summary": "One-click admin maintenance backed by an independent host worker. Reuse existing admin session/CSRF, Docker/native lifecycle, complete backups and health verification. Add prepared-release integrity registration, durable requests/progress, interrupted-operation blocking, Docker standalone backups and packaged host setup.",
+      "reused_paths": [
+        "service/web.py",
+        "scripts/docker-lifecycle.py",
+        "scripts/check-health.py",
+        "deploy/native/backup.sh",
+        "deploy/native/upgrade.sh",
+        "deploy/native/rollback.sh",
+        "deploy/native/validate-backup.py"
+      ],
+      "new_paths": [
+        "service/maintenance.py",
+        "service/maintenance.html",
+        "service/maintenance.css",
+        "service/maintenance.js",
+        "scripts/maintenance-worker.py",
+        "scripts/install-maintenance.py",
+        "deploy/native/media-wall-maintenance.service",
+        "deploy/docker/install-maintenance-task.ps1",
+        "tests/test_maintenance.py",
+        "scripts/verify-maintenance.py",
+        "scripts/verify-maintenance-browser.cjs"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-20",
+      "summary": "Reconcile published room-grouped setup and plain-HTTP identifier fixes from local publication checkout b7d38d0 before packaging weather/lifecycle candidate. Reuse existing discovery, setup and regression tests.",
+      "reused_paths": [
+        "service/device-picker.js",
+        "service/onboarding.py",
+        "service/screen-setup.js",
+        "service/setup.css",
+        "service/setup.js",
+        "tests/test_device_picker.js",
+        "tests/test_onboarding.py",
+        "tests/test_screen_setup.js"
+      ],
+      "new_paths": [],
+      "evidence": "docs/release-candidate-20261120.md"
+    },
+    {
+      "recorded": "2026-11-19",
+      "summary": "Complete interrupted bilingual snow/UV details using shared weather normalization, backend hourly snow summaries and existing browser/native renderers. Repair compact browser grid overlap; verify synthetic headless layouts and lifecycle recovery. Native hardware and real LXC acceptance remain separate.",
+      "reused_paths": [
+        "service/weather.py",
+        "service/weather_view.py",
+        "service/weather.js",
+        "service/weather.css",
+        "service/web.py",
+        "service/idle_pages.py",
+        "tests/test_weather_ui.js"
+      ],
+      "new_paths": [
+        "tests/test_weather_details.py",
+        "scripts/verify-weather-browser.cjs"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-18",
+      "summary": "Daily precipitation labels follow each forecast condition in English and Swedish. Reuse existing daily selection, amount normalization and weather icons; native cards use two-line labels. No API or settings changes.",
+      "reused_paths": [
+        "service/weather.js",
+        "service/weather_view.py",
+        "service/idle_pages.py",
+        "tests/test_weather_ui.js",
+        "tests/test_weather_plan.py"
+      ],
+      "new_paths": [],
+      "evidence": "docs/verification.md"
+    },
+    {
+      "recorded": "2026-11-18",
+      "summary": "Application lifecycle: reuse native staging/backup/restore and existing public auth status/login for health checks; add matching-data recovery and Docker image/data transactions. Local synthetic evidence only; native LXC acceptance remains pending.",
+      "reused_paths": [
+        "deploy/native/backup.sh",
+        "deploy/native/rollback.sh",
+        "scripts/verify-native-recovery.py",
+        "media-wall-start.ps1",
+        "media-wall-stop.ps1"
+      ],
+      "new_paths": [
+        "deploy/native/upgrade.sh",
+        "scripts/check-health.py",
+        "scripts/docker-lifecycle.py",
+        "scripts/verify-docker-lifecycle.py",
+        "tests/test_lifecycle.py",
+        "docs/upgrades.md"
+      ],
+      "evidence": "docs/verification.md"
+    },
+    {
       "recorded": "2026-11-17",
       "summary": "Repair legacy administrator recreation and screen setup: recover completed installations with existing displays, normalize inherited playback types and keep visible wizard steps synchronized.",
       "reused_paths": [

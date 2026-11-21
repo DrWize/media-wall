@@ -34,11 +34,69 @@ rainPayload.data.daily.shift();model=ui.model(rainPayload,new Date('2026-10-25T0
  assert.equal(root.children[0].children[0].children[1].className,'weather-date');
  assert.equal(root.children[0].children[2].className,'weather-current');
  assert.ok(!text(root.children[0].children[2]).includes('Humidity'));
- assert.equal(root.children[3].children.length,5);
+ assert.equal(root.children[3].children.length,6);
  assert.match(text(root.children[3].children[1]),/Humidity/);
- console.log('Weather rendering passed: location/date, centered clock, current summary, five detail cards and outage retention.');
+ failed=false;renderPayload.settings.language='en';
+ renderPayload.data.daily=[{datetime:'2026-10-08T10:00:00Z',condition:'snowy',precipitation:0},{datetime:'2026-10-09T10:00:00Z',condition:'hail',precipitation:7.3}];
+ await view.update('/weather',true);
+ assert.match(text(root.children[3].children[4]),/Precipitation today.*No precipitation expected/);
+ assert.match(text(root.children[3].children[5]),/Hail tomorrow.*7.3 mm/);
+ renderPayload.data.daily[0].condition='snowy-rainy';renderPayload.data.daily[0].precipitation=2;await view.update('/weather',true);
+ assert.match(text(root.children[3].children[4]),/Sleet today/);
+ failed=true;await view.update('/weather',true);
+ assert.match(text(root.children[3].children[4]),/Sleet today/);
+ // UV visibility must remove DOM cards and close gaps; condition changes remove old icons.
+ failed=false;renderPayload.data.daily[0].uv_index=0;renderPayload.data.daily[1].uv_index=2.9;
+ await view.update('/weather',true);assert.equal(root.children[3].children.length,4);
+ renderPayload.data.daily[1].uv_index=3;await view.update('/weather',true);assert.equal(root.children[3].children.length,6);
+ assert.match(text(root.children[3].children[2]),/UV today.*0.0/);
+ assert.match(text(root.children[3].children[3]),/UV tomorrow.*3.0/);
+ renderPayload.data.daily[0].condition='snowy';renderPayload.data.snow_by_date={'2026-10-08':{complete:true,snow_expected:true,snow_cm:2.4,mixed:true}};
+ await view.update('/weather',true);assert.match(text(root.children[3].children[4]),/Estimated snow today.*≈2.4 cm.*Total: 2.0 mm/);
+ assert.equal(root.children[3].children[4].children[0].children[0].src,'/weather-icons/animated/snowy-6.svg');
+ renderPayload.data.snow_by_date={};await view.update('/weather',true);
+ assert.match(text(root.children[3].children[4]),/Snow estimate unavailable/);
+ assert.equal(root.children[3].children[4].children[0].children.length,1);
+ console.log('Weather rendering passed: location/date, centered clock, current summary, conditional detail cards and outage retention.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 const remote=JSON.parse(JSON.stringify(payload));remote.settings={language:'en',clock_format:'24h',clock_timezone:'Europe/Stockholm',forecast_timezone:'Pacific/Honolulu'};
 const independent=ui.model(remote,new Date('2026-10-07T12:00:00Z'));
 assert.equal(independent.clock,'14:00');assert.equal(independent.hourly[0].label,'03:00');
 remote.settings.clock_timezone='Pacific/Honolulu';assert.equal(ui.model(remote,new Date('2026-10-07T12:00:00Z')).clock,'02:00');
+
+// Each calendar day owns its label; current temperature/condition must not infer precipitation type.
+for(const [condition,en,sv] of [['rainy','Rain','Regn'],['pouring','Rain','Regn'],['lightning-rainy','Rain','Regn'],['snowy','Snow','Snö'],['snowy-rainy','Sleet','Snöblandat'],['hail','Hail','Hagel'],['cloudy','Precipitation','Nederbörd'],['lightning','Precipitation','Nederbörd'],['unknown','Precipitation','Nederbörd'],['custom','Precipitation','Nederbörd']]){
+ for(const [language,name] of [['en',en],['sv',sv]]){
+  const p={data:{condition:'sunny',temperature:30,daily:[{datetime:'2026-10-24T22:30:00Z',condition,precipitation:0},{datetime:'2026-10-25T23:30:00Z',condition:'hail',precipitation:7.3}]},settings:{language}};
+  const m=ui.model(p,new Date('2026-10-25T00:30:00Z'));
+  assert.equal(m.w.rain_today,name+(language==='en'?' today':' idag'));
+  assert.equal(m.w.rain_tomorrow,language==='en'?'Hail tomorrow':'Hagel imorgon');
+  assert.equal(ui.value(m.today.precipitation,' mm',1),'0.0 mm');
+  assert.equal(ui.value(m.tomorrow.precipitation,' mm',1),'7.3 mm');
+  const next=ui.model(p,new Date('2026-10-25T23:01:00Z'));
+  assert.equal(next.w.rain_today,language==='en'?'Hail today':'Hagel idag');
+  assert.equal(next.w.rain_tomorrow,language==='en'?'Precipitation tomorrow':'Nederbörd imorgon');
+  assert.equal(m.w.rain_today,name+(language==='en'?' today':' idag'),'Models must not share mutable labels');
+ }
+}
+assert.equal(ui.model({data:{},settings:{language:'en'}}).w.rain_today,'Precipitation today');
+console.log('Daily precipitation labels passed: both languages, all conditions, independent days, missing data and DST rollover.');
+
+// Provider summary data is computed by the backend, never by assuming daily rain is all snow.
+for(const language of ['en','sv']){
+ const p={settings:{language,forecast_timezone:'Pacific/Kiritimati',clock_timezone:'Europe/Stockholm'},data:{uv_index:12,daily:[{datetime:'2026-11-18T00:00:00Z',condition:'rainy',precipitation:0,uv_index:0},{datetime:'2026-11-19T00:00:00Z',condition:'snowy',precipitation:4,uv_index:3}],snow_by_date:{'2026-11-19':{complete:true,snow_expected:true,snow_cm:2,mixed:true}}}};
+ const m=ui.model(p,new Date('2026-11-18T00:00:00Z'));
+ assert.equal(m.tomorrow.datetime,'2026-11-19T00:00:00Z');
+ assert.equal(m.details.length,6);
+ assert.equal(m.details[2].value,'0.0');assert.equal(m.details[3].value,'3.0');
+ assert.equal(m.details[4].value,language==='sv'?'Ingen nederbörd väntas':'No precipitation expected');
+ assert.equal(m.details[4].icon,null);
+ assert.equal(m.details[5].title,language==='sv'?'Uppskattad nysnö imorgon':'Estimated snow tomorrow');
+ assert.equal(m.details[5].value,'≈2.0 cm');assert.equal(m.details[5].note,language==='sv'?'Totalt: 4.0 mm':'Total: 4.0 mm');
+ assert.equal(m.daily[1].precipitation_display,'≈2.0 cm');
+ p.data.daily[1].uv_index=2.9;assert.equal(ui.model(p,new Date('2026-11-18T00:00:00Z')).details.length,4);
+ p.data.daily[0].uv_index=null;assert.equal(ui.model(p,new Date('2026-11-18T00:00:00Z')).details[2].value,language==='sv'?'Ej tillgängligt':'Unavailable');
+ p.data.snow_by_date['2026-11-19'].complete=false;
+ assert.equal(ui.model(p,new Date('2026-11-18T00:00:00Z')).details.at(-1).value,language==='sv'?'Snöprognos saknas':'Snow estimate unavailable');
+}
+console.log('Snow/UV details passed: bilingual estimates, dry/missing states, mixed totals, exact UV threshold and +14 timezone.');
