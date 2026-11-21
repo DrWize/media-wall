@@ -1,6 +1,6 @@
 # Local Docker preview
 
-Docker is the primary development, testing and distribution option. Native Proxmox LXC is the eventual production target; it uses the same engine directly under systemd. Application update/backup/rollback helpers are described in the [upgrade guide](upgrades.md); remaining acceptance is tracked in the [1.3 roadmap](../TODO.md#13-roadmap). Debian and Proxmox OS updates are outside scope.
+Docker is the primary development, testing and distribution option. Native Proxmox LXC is the production target. See [upgrades and recovery](upgrades.md) for lifecycle procedures and the [roadmap](../TODO.md#13-roadmap) for remaining acceptance.
 
 Docker Desktop serves as the isolated Linux development/test target. It uses the same engine and renderer as the native deployment helpers. Native LXC acceptance and remaining HA companion acceptance are separate roadmap work.
 
@@ -13,13 +13,13 @@ docker compose -f deploy/docker/compose.yaml up -d --build
 docker compose -f deploy/docker/compose.yaml ps
 ```
 
-Open <http://127.0.0.1:8084/login> and create your own account. The first run has no players, displays or provider credentials. The English setup uses Base setup → Connections → Homes & rooms → Displays.
+Open <http://127.0.0.1:8084/login> and create your own account. The first run has no players, displays or provider credentials. Follow [onboarding](onboarding.md) to connect Home Assistant and add a display.
 
 The dedicated Compose project is `media-wall-platform-preview`. It binds only to this computer's loopback address and stores private runtime data in ignored `.local/docker-preview/data`. The process runs without root privileges, with a read-only image, a writable data directory and a temporary `/tmp`. The Debian 13/Python base image is pinned by digest; Python dependencies use the native release's hash-locked requirements.
 
 This target starts in preview mode: background HA/MQTT workers stay stopped. Configured draft previews can read providers on request. Use synthetic connections for repository acceptance. Connecting a live HA or deploying an active media engine requires a separately named target; it is outside this local test.
 
-On 2026-10-13, the user explicitly authorized live playback testing on this local Docker target (loopback port 8084). Its saved connections are used by the background workers. The inspected configuration has only a Web display and no ESP32/MQTT targets. Start or rebuild this live test with:
+To enable live playback after reviewing the saved connections and display targets:
 
 ```powershell
 .\media-wall-start.ps1 -Live
@@ -27,7 +27,7 @@ On 2026-10-13, the user explicitly authorized live playback testing on this loca
 docker compose -f deploy/docker/compose.yaml -f deploy/docker/compose.live.yaml up -d --build
 ```
 
-The live override removes `--preview-only` without changing the image, data mount or loopback port. Background workers then supply the wall's media/artwork and configured weather. Check display targets before activation: ESP32 displays enable panel/MQTT control. Running the base Compose file alone (or the start helper without `-Live`) returns to preview-only mode. Container restarts retain the active command. Production engine/HA configuration remains outside this task.
+The live override removes `--preview-only` without changing the image, data mount or loopback port. ESP32 displays enable panel/MQTT control. For a managed installation, the start helper retains the pinned image and current mode. Pass `-Preview` to return to preview mode. Running the base Compose file directly starts preview mode and bypasses the managed image pin.
 
 Restart or stop only this project's service:
 

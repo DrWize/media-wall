@@ -67,7 +67,7 @@ Local selection and logs: `.local/lxc-update/`. Remote jobs and private output: 
 
 ### Admin GUI alternative
 
-Open **Updates & recovery** from System settings or Advanced settings. After the one-time host installation below:
+Open **Maintenance → Backups & updates**. After the one-time host installation below:
 
 - **Install update** activates the selected verified, prepared release after a complete backup. Failed activation attempts automatic recovery of the old application and matching data.
 - **Create backup** creates a complete recovery snapshot and returns the application to its previous running state.

@@ -1,14 +1,14 @@
 # Media Wall setup and onboarding
 
-Implemented web installation wizard and four permanent system tabs, English only. The engine runs on its own VM; the Home Assistant companion is a separate integration with its first media milestone implemented and clean-HA API acceptance recorded.
+The English setup flow connects Home Assistant and creates the first display. After setup, **Manage** opens the same four pages. See the [menu map](navigation-priorities.md) for direct links.
 
 ## Account and login
 
 The first visit to /login asks for a username (at least three characters), password (at least ten characters), and password confirmation. The first successful account creation signs in the administrator and opens /setup. Account creation is atomic and unavailable once an administrator exists. Cross-site setup submissions are rejected.
 
-Later logins open the four-tab system and resume the saved tab, including unfinished display edits. Existing accounts/settings are preserved. The local --reset-admin command removes the account and sessions, retaining connections, devices, displays and progress.
+Later logins resume the saved setup page, including unfinished display edits. For account recovery on a native guest, follow [administrator reset](vm-installation.md#reset-a-forgotten-administrator-password).
 
-## 1. Base setup
+## 1. Home defaults
 
 Account creation comes first. This tab shows the administrator and service address, sets the first home's name/timezone and chooses a 12/24-hour clock. Explicit timezone choices survive HA discovery. Password changes require the current password and confirmation of the new password, then revoke all sessions. Advanced settings, backups and service diagnostics remain available after media setup.
 
