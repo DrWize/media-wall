@@ -36,7 +36,7 @@ def main():
     if not native and hasattr(os, 'geteuid') and os.geteuid() != 0:
         parser.error('Linux Docker host setup requires root to assign request-directory ownership')
     directory.mkdir(parents=True, mode=0o755)
-    for relative in ('scripts/maintenance-worker.py', 'scripts/docker-lifecycle.py', 'scripts/check-health.py',
+    for relative in ('scripts/maintenance-worker.py', 'scripts/github-releases.py', 'scripts/docker-lifecycle.py', 'scripts/check-health.py',
                      'deploy/native/backup.sh', 'deploy/native/upgrade.sh', 'deploy/native/rollback.sh',
                      'deploy/native/restore.sh', 'deploy/native/validate-backup.py'):
         destination = directory / relative

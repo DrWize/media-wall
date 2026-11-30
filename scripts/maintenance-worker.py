@@ -99,6 +99,12 @@ class Worker:
         self.lc = load_lifecycle() if config['backend'] == 'docker' else None
         self.catalog = []
         self.backup_catalog = []
+        self.check_path = self.state / 'github-check.json'
+        self.check_status = (read_json(self.check_path) if self.check_path.exists()
+                             else {'interval': 'weekly', 'last': None, 'next': None, 'result': ''})
+        self.github = config.get('github')
+        if self.check_status.pop('checking', False):
+            self.check_status['result'] = 'The previous GitHub check was interrupted.'
 
     def compose_path(self):
         active = self.lifecycle_state() / 'active.json'
@@ -193,7 +199,8 @@ class Worker:
                 'available': True, 'heartbeat': time.time(), 'installed': self.release_label(self.installed),
                 'releases': self.catalog, 'backups': self.backup_catalog,
                 'received': [p.name.removeprefix('receipt-') for p in self.state.glob('receipt-*')],
-                'operation': self.operation, 'backup_transfer': not self.lc and (self.exchange / 'backup.sock').is_socket(),
+                'operation': self.operation, 'github_updates': ({**self.check_status} if self.github else None),
+                'backup_transfer': not self.lc and (self.exchange / 'backup.sock').is_socket(),
             }
             try:
                 write_json(self.exchange / 'status.json', value, public=True)
@@ -484,6 +491,31 @@ class Worker:
             self.operation.update(outcome)
             self.save_operation()
 
+    def update_check(self, target):
+        if not self.github:
+            raise ValueError('GitHub release checks are not configured')
+        now = time.time()
+        if target in ('daily', 'weekly'):
+            days = 1 if target == 'daily' else 7
+            self.check_status.update(interval=target, next=now + days * 86400)
+        else:
+            scheduled = target == 'scheduled'
+            if scheduled:
+                days = 1 if self.check_status['interval'] == 'daily' else 7
+                self.check_status['next'] = now + days * 86400
+            self.check_status.update(last=now, result='Checking GitHub releases…', checking=True)
+            write_json(self.check_path, self.check_status)
+            try:
+                spec = importlib.util.spec_from_file_location('maintenance_github', ROOT / 'scripts/github-releases.py')
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                result = module.stage(self, self.github)
+            except Exception as error:
+                print(f'GitHub release check failed ({type(error).__name__}). Check host release configuration and artifacts.', flush=True)
+                result = 'GitHub release check failed. Check host release configuration and artifacts.'
+            self.check_status.update(result=result, checking=False)
+        write_json(self.check_path, self.check_status)
+
     def consume(self):
         request_path = self.exchange / 'requests/request.json'
         if not request_path.exists():
@@ -495,7 +527,7 @@ class Worker:
                 raise ValueError('Invalid maintenance request file')
             with os.fdopen(descriptor, 'r', encoding='utf-8', closefd=False) as stream:
                 request = json.load(stream)
-            if (set(request) != {'action', 'target', 'request_id'} or request['action'] not in ('update', 'backup', 'restore')
+            if (set(request) != {'action', 'target', 'request_id'} or request['action'] not in ('update', 'backup', 'restore', 'github-check', 'github-schedule')
                     or not isinstance(request['request_id'], str) or not re.fullmatch('[a-f0-9]{32}', request['request_id'])
                     or not isinstance(request['target'], str)
                     or (request['action'] == 'backup' and request['target'] != '')
@@ -505,6 +537,13 @@ class Worker:
             if receipt.exists():
                 return
             if self.operation and self.operation['state'] in ('running', 'interrupted'):
+                return
+            if request['action'] in ('github-check', 'github-schedule'):
+                options = ('now',) if request['action'] == 'github-check' else ('daily', 'weekly')
+                if request['target'] not in options:
+                    raise ValueError('Invalid GitHub check request')
+                receipt.touch(mode=0o600, exist_ok=False)
+                self.update_check(request['target'])
                 return
             self.operation = {'id':request['request_id'], 'action':request['action'], 'state':'running',
                               'stages':[], 'message':'Request accepted by host'}
@@ -544,6 +583,9 @@ class Worker:
                     if operation_lock.acquire(blocking=False):
                         try:
                             self.consume()
+                            blocked = self.operation and self.operation['state'] in ('running', 'interrupted')
+                            if self.github and not blocked and time.time() >= (self.check_status['next'] or 0):
+                                self.update_check('scheduled')
                         finally:
                             operation_lock.release()
                     if time.monotonic() - catalog_stamp > 30:

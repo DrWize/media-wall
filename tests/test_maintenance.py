@@ -24,6 +24,49 @@ host = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(host)
 
 
+github_spec = importlib.util.spec_from_file_location('maintenance_github', ROOT / 'scripts/github-releases.py')
+github_releases = importlib.util.module_from_spec(github_spec)
+github_spec.loader.exec_module(github_releases)
+
+
+class GitHubReleaseTests(unittest.TestCase):
+    def test_private_asset_pins_docker_digest_and_never_uses_a_tag_for_pull(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            token_file = root / 'token'
+            token_file.write_text('fixture-only', encoding='utf-8')
+            token_file.chmod(0o600)
+            worker = Mock(state=root, releases=root)
+            worker.release_label.return_value = 'v1.4.0'
+            metadata = {'tag': 'v1.4.1', 'image': 'ghcr.io/fixture/project@sha256:' + 'a' * 64}
+            release = {'tag_name': 'v1.4.1', 'draft': False, 'prerelease': False,
+                       'assets': [{'name': 'media-wall-image.json', 'id': 42}]}
+            config = {'repository': 'fixture/project', 'token_file': str(token_file)}
+            with patch.object(github_releases, 'get', side_effect=[json.dumps(release), json.dumps(metadata)]):
+                self.assertEqual(github_releases.stage(worker, config), 'v1.4.1 is ready to install.')
+            worker.lc.docker.assert_called_once_with('pull', metadata['image'])
+            worker.register.assert_called_once_with('v1.4.1', metadata['image'])
+            metadata['image'] = 'ghcr.io/fixture/project:latest'
+            with patch.object(github_releases, 'get', side_effect=[json.dumps(release), json.dumps(metadata)]):
+                with self.assertRaisesRegex(ValueError, 'digest'):
+                    github_releases.stage(worker, config)
+            self.assertEqual(worker.register.call_count, 1)
+
+    def test_native_archive_rejects_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / 'fixture.tar.gz'
+            with tarfile.open(archive, 'w:gz') as package:
+                entry = tarfile.TarInfo('../outside')
+                entry.size = 1
+                package.addfile(entry, io.BytesIO(b'x'))
+            destination = root / 'stage'
+            destination.mkdir()
+            with self.assertRaises(tarfile.FilterError):
+                github_releases.extract(archive, destination)
+            self.assertFalse((root / 'outside').exists())
+
+
 class MaintenanceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -53,6 +96,25 @@ class MaintenanceTests(unittest.TestCase):
         maintenance.submit(request)
         self.worker.consume()
         self.worker.execute.assert_called_once()
+
+    def test_github_schedule_persists_and_manual_checks_keep_next_run(self):
+        self.worker.github = {'repository': 'fixture/project'}
+        self.worker.publish()
+        request = self.request('github-schedule', 'daily')
+        maintenance.submit(request)
+        self.worker.consume()
+        self.assertEqual(self.worker.check_status['interval'], 'daily')
+        scheduled = self.worker.check_status['next']
+        self.assertAlmostEqual(scheduled, time.time() + 86400, delta=5)
+        restarted = host.Worker(self.worker.config)
+        self.assertEqual(restarted.check_status['next'], scheduled)
+        with patch.object(host.importlib.util, 'module_from_spec') as module, \
+                patch.object(host.importlib.util, 'spec_from_file_location') as spec:
+            spec.return_value.loader = Mock()
+            module.return_value.stage.return_value = 'Fixture release is ready'
+            self.worker.update_check('now')
+        self.assertEqual(self.worker.check_status['next'], scheduled)
+        self.assertEqual(self.worker.check_status['result'], 'Fixture release is ready')
 
     def test_offline_and_interrupted_disable_actions(self):
         value = maintenance.status(); value['heartbeat'] = time.time() - 30

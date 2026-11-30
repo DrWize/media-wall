@@ -98,6 +98,10 @@ class ChannelLogos:
     def public(self):
         return [{k: r[k] for k in ('id', 'kind', 'value')} for r in self.records().values()]
 
+    def _path(self, record):
+        digest = record.get('digest', '')
+        return self.root / (digest + '.jpg') if re.fullmatch('[a-f0-9]{64}', digest) else None
+
     def image(self, record_id):
         record = next((r for r in self.records().values() if r['id'] == record_id), None)
         if not record or not re.fullmatch('[a-f0-9]{64}', record.get('digest', '')):

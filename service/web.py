@@ -36,7 +36,7 @@ from service.settings import SessionManager, SESSION_LIFETIME, display_feature_e
 from service.state import LiveState
 from service.onboarding import progress, public_progress, save_progress, discover, merge_discovery, preview_media, required as onboarding_required
 from service.playback_probe import PlaybackProbe
-from service import maintenance
+from service import maintenance, settings_transfer
 
 
 SOURCES = [
@@ -796,7 +796,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 return
             if url.path == '/api/channel-logos/upload' and not self.require_csrf():
                 return
-            data = self.body_json(3 * 1024 * 1024 if url.path == '/api/channel-logos/upload' else 128 * 1024)
+            if url.path.startswith('/api/settings/portable/') and not self.require_csrf():
+                return
+            maximum = {'/api/channel-logos/upload': 3 * 1024 * 1024,
+                       '/api/settings/portable/import': settings_transfer.MAX_BYTES}
+            data = self.body_json(maximum.get(url.path, 128 * 1024))
             if url.path == '/api/auth/setup':
                 origin = self.headers.get('Origin')
                 if self.headers.get('Sec-Fetch-Site') not in (None, 'same-origin', 'none') or (origin and (urlsplit(origin).netloc != self.headers.get('Host') or urlsplit(origin).scheme not in ('http', 'https'))):
@@ -889,6 +893,27 @@ class PreviewHandler(BaseHTTPRequestHandler):
                             self.server.settings.save(previous)
                             raise
                     self.reply_json(200, result)
+                return
+            if url.path == '/api/settings/portable/export':
+                include = data.get('include_credentials') is True
+                password = data.get('current_password')
+                if include and (not isinstance(password, str)
+                                or not self.server.settings.verify_admin(session['username'], password)):
+                    self.reply_json(403, {'error': 'Current administrator password is incorrect'})
+                    return
+                document = settings_transfer.export_settings(self.server.settings, self.server.channel_logos, include)
+                payload = json.dumps(document, ensure_ascii=False).encode('utf-8')
+                if len(payload) > settings_transfer.MAX_BYTES - 1024:
+                    raise ValueError('Settings and logos exceed the portable export size limit.')
+                self.reply(200, payload, 'application/json; charset=utf-8',
+                           {'Content-Disposition': 'attachment; filename="media-wall-portable-settings.json"',
+                            'Cache-Control': 'no-store'})
+                return
+            if url.path == '/api/settings/portable/import':
+                if data.get('action') not in ('preview', 'apply'):
+                    raise ValueError('Select preview or apply.')
+                result = settings_transfer.import_settings(self.server, data.get('document'), data['action'] == 'apply')
+                self.reply_json(200, result, {'Cache-Control': 'no-store'})
                 return
             if url.path == '/api/settings/backup':
                 password = data.get('current_password') if isinstance(data, dict) else None

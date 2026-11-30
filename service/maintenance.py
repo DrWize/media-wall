@@ -56,7 +56,7 @@ def submit(data):
     if set(data) != {'action', 'target', 'request_id'}:
         raise ValueError('Invalid maintenance request')
     action, target, request_id = data['action'], data['target'], data['request_id']
-    if (action not in ('update', 'backup', 'restore') or not isinstance(target, str)
+    if (action not in ('update', 'backup', 'restore', 'github-check', 'github-schedule') or not isinstance(target, str)
             or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}|', target)
             or not isinstance(request_id, str) or not re.fullmatch(r'[a-f0-9]{32}', request_id)
             or (action == 'backup') != (target == '')):
@@ -70,7 +70,11 @@ def submit(data):
     if operation.get('state') in ('running', 'interrupted'):
         raise ValueError('Another operation is active or requires host recovery')
     choices = current.get('releases' if action == 'update' else 'backups', [])
-    if action != 'backup' and target not in {item['id'] for item in choices}:
+    if action in ('github-check', 'github-schedule'):
+        options = ('now',) if action == 'github-check' else ('daily', 'weekly')
+        if not current.get('github_updates') or target not in options:
+            raise ValueError('GitHub release checks are unavailable or invalid')
+    elif action != 'backup' and target not in {item['id'] for item in choices}:
         raise ValueError('Selected release or backup is no longer available')
     root = exchange_root() / 'requests'
     temporary = root / (uuid.uuid4().hex + '.tmp')

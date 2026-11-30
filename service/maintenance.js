@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const el = id => document.getElementById(id);
-  let csrf = '', pending = false, current = null, uploading = false;
+  let csrf = '', pending = false, current = null, uploading = false, intervalEdited = false;
   const savePending = () => { try { if(pending)sessionStorage.setItem('maintenance-request',JSON.stringify(pending));else sessionStorage.removeItem('maintenance-request'); } catch {} };
   function options(id, items, empty) {
     const select = el(id), previous = select.value;
@@ -17,6 +17,7 @@
   function buttons() {
     const blocked = pending || uploading || !current?.available || ['running', 'interrupted'].includes(current?.operation?.state);
     el('backup').disabled = blocked;
+    el('github-check').disabled = el('github-save').disabled = blocked || Boolean(current?.github_updates?.checking);
     el('update').disabled = blocked || !el('release').value;
     el('restore').disabled = blocked || !el('restore-selection').value;
     const transfers = current?.backup_transfer && current.backup_transfer_allowed;
@@ -35,6 +36,13 @@
       current = await response.json();
       el('connection').textContent = current.available ? 'Connected to host maintenance' : current.message;
       el('installed').textContent = current.installed || 'Unavailable';
+      const github = current.github_updates;
+      el('github-updates').hidden = !github;
+      if (github) {
+        const date = value => value ? new Date(value * 1000).toLocaleString() : '—';
+        if (!intervalEdited) el('github-interval').value = github.interval;
+        el('github-status').textContent = `Last check ${date(github.last)} · Next check ${date(github.next)}. ${github.result}`;
+      }
       options('release', current.releases || [], 'No prepared update available');
       const backups=(current.backups || []).map(item=>({...item,label:item.created && item.release ? new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Stockholm'}).format(new Date(item.created)) + ' (Stockholm) · ' + item.release : item.label}));
       options('restore-selection', backups, 'No complete backups available');
@@ -44,7 +52,7 @@
       el('operation').textContent = op ? `${actions[op.action] || op.action} — ${states[op.state] || op.state}` : 'No operation yet.';
       el('stages').replaceChildren(...(op?.stages || []).map(stage => { const li=document.createElement('li'); li.textContent=stage; return li; }));
       el('result').textContent = op?.message || '';
-      if (pending && (op?.id === pending.request_id || current.received?.includes(pending.request_id))) { pending=false; savePending(); el('retry').hidden=true; el('feedback').textContent=''; }
+      if (pending && (op?.id === pending.request_id || current.received?.includes(pending.request_id))) { if (pending.action === 'github-schedule') intervalEdited=false; pending=false; savePending(); el('retry').hidden=true; el('feedback').textContent=''; }
       buttons();
     } catch {
       current=null; buttons(); el('connection').textContent='Waiting for Media Wall to reconnect… The host continues any accepted operation. Do not start another operation.';
@@ -55,7 +63,7 @@
     const bytes=new Uint8Array(16); crypto.getRandomValues(bytes);
     const request_id=Array.from(bytes, b=>b.toString(16).padStart(2,'0')).join('');
     pending={action,target,request_id}; savePending(); buttons();
-    el('operation').closest('section').scrollIntoView({block:'center'});
+    if (!action.startsWith('github-')) el('operation').closest('section').scrollIntoView({block:'center'});
     await submitPending();
   }
   async function submitPending() {
@@ -71,6 +79,9 @@
   }
   try {pending=JSON.parse(sessionStorage.getItem('maintenance-request')) || false;} catch {}
   el('retry').hidden=!pending; el('retry').onclick=submitPending;
+  el('github-interval').onchange = () => { intervalEdited = true; };
+  el('github-save').onclick = () => start('github-schedule', el('github-interval').value);
+  el('github-check').onclick = () => start('github-check', 'now');
   el('update').onclick=()=>start('update',el('release').value);
   el('backup').onclick=()=>start('backup','');
   el('restore').onclick=()=>{
@@ -101,6 +112,57 @@
     } finally {
       uploading=false; buttons();
     }
+  };
+  let portableDocument = null;
+  const portableResult = el('portable-result');
+  async function portableRequest(action, data) {
+    const response = await fetch('/api/settings/portable/' + action, {
+      method:'POST', headers:{'Content-Type':'application/json','X-CSRF-Token':csrf}, body:JSON.stringify(data)
+    });
+    if (!response.ok) throw new Error((await response.json()).error || 'Settings transfer failed.');
+    return response;
+  }
+  el('portable-secrets').onchange = () => {
+    el('portable-warning').hidden = el('portable-password-label').hidden = !el('portable-secrets').checked;
+  };
+  el('portable-export').onclick = async () => {
+    const password = el('portable-password');
+    try {
+      const response = await portableRequest('export', {include_credentials:el('portable-secrets').checked,
+        current_password:password.value});
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a'); link.href = url; link.download = 'media-wall-portable-settings.json';
+      link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      portableResult.textContent = 'Settings exported.';
+    } catch (error) { portableResult.textContent = error.message; }
+    finally { password.value = ''; }
+  };
+  el('portable-file').onchange = () => {
+    portableDocument = null; el('portable-apply').hidden = true; portableResult.textContent = '';
+  };
+  el('portable-preview').onclick = async () => {
+    const file = el('portable-file').files[0];
+    portableDocument = null; el('portable-apply').hidden = true;
+    try {
+      if (!file || file.size > 16 * 1024 * 1024) throw new Error('Choose a Media Wall settings JSON file up to 16 MB.');
+      const document = JSON.parse(await file.text());
+      const result = await portableRequest('import', {action:'preview', document}).then(response => response.json());
+      if (el('portable-file').files[0] !== file) return;
+      portableDocument = document;
+      portableResult.textContent = `Replace settings with ${result.displays} displays, ${result.players} players and ${result.logos} custom logos.`
+        + (result.missing_credentials.length ? ' Review credentials for: ' + result.missing_credentials.join(', ') + '.' : '');
+      el('portable-apply').hidden = false;
+    } catch (error) { portableResult.textContent = error.message; }
+  };
+  el('portable-apply').onclick = async () => {
+    if (!portableDocument || !confirm('Replace the settings on this server?')) return;
+    el('portable-apply').disabled = true;
+    try {
+      await portableRequest('import', {action:'apply', document:portableDocument});
+      el('portable-file').value = ''; portableDocument = null;
+      el('portable-apply').hidden = true; portableResult.textContent = 'Settings imported.';
+    } catch (error) { portableResult.textContent = error.message; }
+    finally { el('portable-apply').disabled = false; }
   };
   el('release').onchange=buttons; el('restore-selection').onchange=buttons;
   refresh(); setInterval(refresh,3000);

@@ -2,6 +2,11 @@
 
 This page tracks open work. See the [documentation index](docs/README.md) for setup and operations, the [implementation history](docs/implementation-history.md) for completed work, and the [verification log](docs/verification.md) for test evidence.
 
+## GitHub releases and portable settings
+
+- Added tag-driven native and Docker release assets, host-side discovery and GUI scheduling, and versioned settings and logo migration with optional API credentials.
+- Local tests cover scheduling and settings round trips. Hosted private asset download, disposable native and Docker installation, and LXC 103 rollout remain open.
+
 ## 1.3 roadmap
 
 These priorities started in 1.3 and continue in 1.4. An open item may already have an implementation with acceptance work remaining. Docker is the primary development and distribution path. The existing .97 test guest runs native systemd on a VM. Fresh Proxmox LXC acceptance is still open.

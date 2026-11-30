@@ -5,6 +5,10 @@
 <p id="connection" role="status" aria-live="polite">Connecting…</p>
 <p id="feedback" role="alert"></p><button id="retry" hidden>Retry the same request</button>
 <section><h2>Installed release</h2><p id="installed">Checking…</p></section>
+<section id="github-updates" hidden><h2>GitHub release checks</h2>
+<label for="github-interval">Check frequency</label><select id="github-interval"><option value="daily">Daily</option><option value="weekly">Weekly</option></select>
+<button id="github-save">Save frequency</button><button id="github-check">Check for updates</button>
+<p id="github-status" role="status" aria-live="polite"></p></section>
 <section><h2>Prepared update</h2><label for="release">Verified release</label><select id="release"></select><p>Your current installation is backed up first. If the update fails, Media Wall attempts to restore it automatically.</p><button id="update" disabled>Install update</button></section>
 <section><h2>Complete backups</h2><p>Save the application and its matching data for recovery.</p><button id="backup" disabled>Create backup</button><p id="latest">No backups yet.</p>
 <p id="transfer-help" hidden>Use the maintenance page over HTTPS or a local SSH tunnel to transfer backups. Backup files contain saved credentials.</p>
@@ -13,5 +17,14 @@
 <p id="transfer-result" role="status" aria-live="polite"></p></div>
 <label for="restore-selection">Backup to restore</label><select id="restore-selection"></select><p id="restore-warning">Restoring replaces the application and saved data with this backup. Changes since its date disappear from the restored installation. A safety backup is created first.</p><button id="restore" aria-describedby="restore-warning" disabled>Restore this backup</button></section>
 <section><h2>Operation</h2><p id="operation" role="status" aria-live="polite">No operation yet.</p><ol id="stages"></ol><p id="result"></p></section>
-<p>The <a href="/admin#settings-backup">settings export</a> saves settings only. Use a complete backup above for recovery.</p>
+<section id="portable-settings"><h2>Portable settings</h2>
+<p>Move display and connection settings to another Media Wall server.</p>
+<label><input id="portable-secrets" type="checkbox"> Include API tokens and passwords</label>
+<p id="portable-warning" hidden>The JSON will contain readable credentials. Keep it private.</p>
+<label id="portable-password-label" hidden>Current administrator password <input id="portable-password" type="password" autocomplete="current-password"></label>
+<button id="portable-export">Export settings</button>
+<label>Settings JSON <input id="portable-file" type="file" accept=".json,application/json"></label>
+<button id="portable-preview">Preview import</button>
+<button id="portable-apply" hidden>Replace settings</button>
+<p id="portable-result" role="status" aria-live="polite"></p></section>
 </main></body></html>
