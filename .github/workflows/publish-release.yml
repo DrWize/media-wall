@@ -39,7 +39,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      packages: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,12 +56,5 @@ jobs:
           tag="$RELEASE_TAG"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           python scripts/build-release.py --release-id "$tag"
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -f deploy/docker/Dockerfile -t "$image:$tag" .
-          docker push "$image:$tag"
-          digest=$(docker image inspect "$image:$tag" --format '{{range .RepoDigests}}{{println .}}{{end}}' | awk -v prefix="$image@" 'index($0,prefix)==1 { print; exit }')
-          [[ "$digest" =~ @sha256:[0-9a-f]{64}$ ]]
-          jq -n --arg tag "$tag" --arg image "$digest" '{tag:$tag,image:$image}' > .local/releases/media-wall-image.json
           bundle=".local/releases/media-wall-platform-$tag.tar.gz"
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" --generate-notes "$bundle" "$bundle.sha256" .local/releases/media-wall-image.json
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" --generate-notes "$bundle" "$bundle.sha256"
