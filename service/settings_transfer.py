@@ -10,6 +10,7 @@ from service.onboarding import _validate_model
 from service.settings import validate_settings
 
 FORMAT = 'media-wall-portable-settings'
+CONNECTIONS_FORMAT = 'media-wall-api-connections'
 MAX_BYTES = 16 * 1024 * 1024
 FIELDS = ('connections', 'service', 'media', 'displays', 'plants', 'weather', 'display_menu', 'onboarding')
 SECRETS = {'home_assistant': ('token', ('url',)), 'mqtt': ('password', ('host', 'port', 'username')),
@@ -45,7 +46,51 @@ def export_settings(store, logos, include_secrets):
                 'logos': assets}
 
 
+def export_connections(store):
+    connections = portable(store.snapshot(), include_secrets=True).get('connections', {})
+    return {'format': CONNECTIONS_FORMAT, 'version': 1, 'connections': {
+        provider: values for provider, values in connections.items()
+        if values.get(SECRETS[provider][0])
+    }}
+
+
+def import_connections(server, document, apply=False):
+    connections = document.get('connections')
+    if (set(document) != {'format', 'version', 'connections'}
+            or type(document.get('version')) is not int or document['version'] != 1
+            or not isinstance(connections, dict) or not connections
+            or not connections.keys() <= SECRETS.keys()):
+        raise ValueError('Choose a supported API connections export with saved credentials.')
+    store = server.settings
+    with server.display_mutation_lock, store.lock:
+        previous = store.snapshot()
+        candidate = copy.deepcopy(previous)
+        for provider, values in connections.items():
+            secret, identity = SECRETS[provider]
+            if (not isinstance(values, dict) or not values.keys() <= {*identity, secret}
+                    or not isinstance(values.get(secret), str) or not values[secret].strip()
+                    or any(key in values and (type(values[key]) is not (int if key == 'port' else str))
+                           for key in identity)):
+                raise ValueError('Invalid API connection in export.')
+            current = candidate['connections'][provider]
+            current.update(values)
+        candidate = validate_settings(candidate)
+        if apply:
+            store.save(candidate)
+            try:
+                if server.on_apply:
+                    server.on_apply()
+            except Exception:
+                store.save(previous)
+                if server.on_apply:
+                    server.on_apply()
+                raise
+        return {'providers': sorted(connections)}
+
+
 def import_settings(server, document, apply=False):
+    if isinstance(document, dict) and document.get('format') == CONNECTIONS_FORMAT:
+        return import_connections(server, document, apply)
     if (not isinstance(document, dict) or document.get('format') != FORMAT
             or type(document.get('version')) is not int or document['version'] != 1
             or not isinstance(document.get('settings'), dict)

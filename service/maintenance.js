@@ -113,7 +113,7 @@
       uploading=false; buttons();
     }
   };
-  let portableDocument = null;
+  let portableDocument = null, portableConnectionsOnly = false;
   const portableResult = el('portable-result');
   async function portableRequest(action, data) {
     const response = await fetch('/api/settings/portable/' + action, {
@@ -122,18 +122,19 @@
     if (!response.ok) throw new Error((await response.json()).error || 'Settings transfer failed.');
     return response;
   }
-  el('portable-secrets').onchange = () => {
-    el('portable-warning').hidden = el('portable-password-label').hidden = !el('portable-secrets').checked;
+  el('portable-export-type').onchange = () => {
+    el('portable-warning').hidden = el('portable-password-label').hidden = el('portable-export-type').value === 'settings';
   };
   el('portable-export').onclick = async () => {
     const password = el('portable-password');
     try {
-      const response = await portableRequest('export', {include_credentials:el('portable-secrets').checked,
+      const mode = el('portable-export-type').value;
+      const response = await portableRequest('export', {include_credentials:mode === 'complete', api_only:mode === 'api',
         current_password:password.value});
       const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement('a'); link.href = url; link.download = 'media-wall-portable-settings.json';
+      const link = document.createElement('a'); link.href = url; link.download = mode === 'api' ? 'media-wall-api-connections.json' : 'media-wall-portable-settings.json';
       link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-      portableResult.textContent = 'Settings exported.';
+      portableResult.textContent = mode === 'api' ? 'API connections exported.' : 'Settings exported.';
     } catch (error) { portableResult.textContent = error.message; }
     finally { password.value = ''; }
   };
@@ -149,18 +150,23 @@
       const result = await portableRequest('import', {action:'preview', document}).then(response => response.json());
       if (el('portable-file').files[0] !== file) return;
       portableDocument = document;
-      portableResult.textContent = `Replace settings with ${result.displays} displays, ${result.players} players and ${result.logos} custom logos.`
-        + (result.missing_credentials.length ? ' Review credentials for: ' + result.missing_credentials.join(', ') + '.' : '');
+      portableConnectionsOnly = Array.isArray(result.providers);
+      el('portable-apply').textContent = portableConnectionsOnly ? 'Import API connections' : 'Replace settings';
+      portableResult.textContent = portableConnectionsOnly
+        ? 'Update saved connections for: ' + result.providers.join(', ') + '.'
+        : `Replace settings with ${result.displays} displays, ${result.players} players and ${result.logos} custom logos.`
+          + (result.missing_credentials.length ? ' Review credentials for: ' + result.missing_credentials.join(', ') + '.' : '');
       el('portable-apply').hidden = false;
     } catch (error) { portableResult.textContent = error.message; }
   };
   el('portable-apply').onclick = async () => {
-    if (!portableDocument || !confirm('Replace the settings on this server?')) return;
+    if (!portableDocument || !confirm(portableConnectionsOnly
+      ? 'Update the listed API connections on this server?' : 'Replace the settings on this server?')) return;
     el('portable-apply').disabled = true;
     try {
       await portableRequest('import', {action:'apply', document:portableDocument});
       el('portable-file').value = ''; portableDocument = null;
-      el('portable-apply').hidden = true; portableResult.textContent = 'Settings imported.';
+      el('portable-apply').hidden = true; portableResult.textContent = portableConnectionsOnly ? 'API connections imported.' : 'Settings imported.';
     } catch (error) { portableResult.textContent = error.message; }
     finally { el('portable-apply').disabled = false; }
   };

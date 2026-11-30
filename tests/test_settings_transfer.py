@@ -9,7 +9,7 @@ from PIL import Image
 from service.channel_logos import ChannelLogos
 from service.onboarding import progress
 from service.settings import SettingsStore
-from service.settings_transfer import export_settings, import_settings
+from service.settings_transfer import export_connections, export_settings, import_settings
 
 
 class SettingsTransferTests(unittest.TestCase):
@@ -53,3 +53,28 @@ class SettingsTransferTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 import_settings(new, redacted, apply=True)
             self.assertEqual(new.settings.snapshot(), before)
+
+    def test_api_only_export_and_import_leave_other_settings_intact(self):
+        with TemporaryDirectory() as old_dir, TemporaryDirectory() as new_dir:
+            old, new = self.server(old_dir), self.server(new_dir)
+            source = old.settings.snapshot()
+            source['connections']['home_assistant'].update(url='http://ha.test:8123', token='fixture-only')
+            old.settings.save(source)
+            target = new.settings.snapshot()
+            target['connections']['tmdb']['token'] = 'destination-fixture'
+            target['onboarding'] = progress(target)
+            new.settings.save(target)
+            before = new.settings.snapshot()
+            document = export_connections(old.settings)
+            self.assertEqual(set(document), {'format', 'version', 'connections'})
+            self.assertEqual(set(document['connections']), {'home_assistant'})
+            self.assertEqual(import_settings(new, document), {'providers': ['home_assistant']})
+            self.assertEqual(new.settings.snapshot(), before)
+            import_settings(new, document, apply=True)
+            after = new.settings.snapshot()
+            before['connections']['home_assistant'].update(url='http://ha.test:8123', token='fixture-only')
+            self.assertEqual(after, before)
+            document['connections']['home_assistant']['client_id'] = 'unexpected'
+            with self.assertRaises(ValueError):
+                import_settings(new, document, apply=True)
+            self.assertEqual(new.settings.snapshot(), after)

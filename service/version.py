@@ -1,5 +1,5 @@
 """Service release version; keep the Docker Compose image tag in sync."""
-VERSION = '1.4.1'
+VERSION = '1.4.2'
 
 # Release packaging writes this file so the timestamp survives service restarts.
 import json

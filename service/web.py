@@ -895,18 +895,26 @@ class PreviewHandler(BaseHTTPRequestHandler):
                     self.reply_json(200, result)
                 return
             if url.path == '/api/settings/portable/export':
-                include = data.get('include_credentials') is True
+                api_only = data.get('api_only') is True
+                include = api_only or data.get('include_credentials') is True
                 password = data.get('current_password')
                 if include and (not isinstance(password, str)
                                 or not self.server.settings.verify_admin(session['username'], password)):
                     self.reply_json(403, {'error': 'Current administrator password is incorrect'})
                     return
-                document = settings_transfer.export_settings(self.server.settings, self.server.channel_logos, include)
+                if api_only:
+                    document = settings_transfer.export_connections(self.server.settings)
+                    if not document['connections']:
+                        raise ValueError('No API credentials have been saved.')
+                    filename = 'media-wall-api-connections.json'
+                else:
+                    document = settings_transfer.export_settings(self.server.settings, self.server.channel_logos, include)
+                    filename = 'media-wall-portable-settings.json'
                 payload = json.dumps(document, ensure_ascii=False).encode('utf-8')
                 if len(payload) > settings_transfer.MAX_BYTES - 1024:
                     raise ValueError('Settings and logos exceed the portable export size limit.')
                 self.reply(200, payload, 'application/json; charset=utf-8',
-                           {'Content-Disposition': 'attachment; filename="media-wall-portable-settings.json"',
+                           {'Content-Disposition': f'attachment; filename="{filename}"',
                             'Cache-Control': 'no-store'})
                 return
             if url.path == '/api/settings/portable/import':

@@ -24,7 +24,7 @@ In **Backups & updates**, choose **Daily** or **Weekly** and save. Weekly is the
 
 ## Portable settings
 
-In **Backups & updates → Portable settings**, export a versioned JSON file. The default omits tokens and passwords. To include them, select **Include API tokens and passwords** and confirm your administrator password. Keep that file private.
+In **Backups & updates → Portable settings**, export a versioned JSON file. The default omits tokens and passwords. To include them, select **Settings and API credentials** and confirm your administrator password. Keep that file private. Choose **API connections only** to export just saved integration credentials and their connection addresses. Importing that file updates the listed connections and preserves your other settings.
 
 On the destination, create or sign in with its administrator account, then use **Preview import** and review the counts and missing credentials before selecting **Replace settings**. First-time setup links to the same import page. The import keeps the destination account and preserves display IDs. Displays that are new to the destination may need pairing. A settings export carries application configuration and custom logos. Use a complete backup for server recovery.
 

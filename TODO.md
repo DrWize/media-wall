@@ -4,6 +4,8 @@ This page tracks open work. See the [documentation index](docs/README.md) for se
 
 ## GitHub releases and portable settings
 
+- Version 1.4.2 adds a password-confirmed API connections export and a connection-only import preview.
+
 - Added tag-driven native and Docker release assets, host-side discovery and GUI scheduling, and versioned settings and logo migration with optional API credentials.
 - Local tests cover scheduling and settings round trips. Hosted private asset download, disposable native and Docker installation, and LXC 103 rollout remain open.
 
