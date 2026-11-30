@@ -7,6 +7,8 @@ internal static class SelfTest
 {
     public static int Run()
     {
+        var icon = Installation.LoadIcon();
+        if (icon.PixelWidth != 32 || icon.PixelHeight != 32) return 1;
         var code = new string('a', 43);
         var good = LaunchTarget.Parse("mediawall://launch?server=http%3A%2F%2Flocalhost%3A8080&display=fixture&code=" + code);
         if (good.InitialUri.AbsoluteUri != "http://localhost:8080/wall/launch/" + code

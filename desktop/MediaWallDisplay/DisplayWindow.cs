@@ -37,6 +37,7 @@ internal sealed class DisplayWindow : Window
     {
         this.target = target;
         Title = $"Media Wall Display {Installation.AppVersion}"; Width = 400; Height = 600; MinWidth = MinHeight = 240;
+        Icon = Installation.LoadIcon();
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.CanResize;
         Background = new SolidColorBrush(Color.FromRgb(8, 9, 11));
         WindowChrome.SetWindowChrome(this, new WindowChrome
