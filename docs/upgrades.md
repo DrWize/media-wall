@@ -6,7 +6,7 @@ Health verification checks the expected application version, a valid unauthentic
 
 ## GitHub release checks
 
-A stable tag matching the application version (for example `v1.4.1`) runs the release workflow. The GitHub Release contains the checksummed native archive and a metadata file pointing to the Docker image by digest. Review the commit before tagging and protect the release tags. Servers configured for discovery trust the release assets in the selected private repository.
+A stable tag matching the application version (for example `v1.4.1`) runs the release workflow. The GitHub Release contains the checksummed native archive for systemd installations, including Proxmox LXC. Docker installations use the existing manually prepared image workflow. Review the commit before tagging and protect the release tags. Servers configured for discovery trust the release assets in the selected private repository.
 
 Configure the **host maintenance worker** by adding this section to its private configuration:
 
@@ -18,9 +18,9 @@ Configure the **host maintenance worker** by adding this section to its private 
 }
 ```
 
-Set `installed_version` to the version currently running on the server if the installed release name has no version. Later GitHub installs use their registered tag. Keep the token file readable only by the worker account (mode `0600` on Linux) and outside the app and backup directories. Grant the token read access to repository contents. For Docker, also configure the worker account's Docker login for the private GHCR image with package read access. Restart the maintenance worker to load its configuration.
+Set `installed_version` to the version currently running on the server if the installed release name has no version. Later GitHub installs use their registered tag. Keep the token file readable only by the worker account (mode `0600` on Linux) and outside the app and backup directories. Grant the token read access to repository contents. Restart the maintenance worker to load its configuration.
 
-In **Backups & updates**, choose **Daily** or **Weekly** and save. Weekly is the default. **Check for updates** runs without changing the saved schedule. A check stages a verified release and leaves activation to **Install update**.
+In **Backups & updates**, choose **Daily** or **Weekly** and save. Weekly is the default. **Check for updates** runs without changing the saved schedule. On a native server, a check stages a verified release and leaves activation to **Install update**.
 
 ## Portable settings
 
