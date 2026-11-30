@@ -493,7 +493,10 @@ class PreviewHandler(BaseHTTPRequestHandler):
             if url.path == '/downloads/MediaWallDisplay-Setup.exe':
                 if not self.require_auth():
                     return
-                installer, _ = maintenance.viewer_installer()
+                versions = parse_qs(url.query, keep_blank_values=True).get('version', [])
+                installer, _ = maintenance.viewer_installer(versions[0] if len(versions) == 1 else None)
+                if len(versions) > 1:
+                    installer = None
                 if installer is None:
                     self.reply(404, 'Desktop installer unavailable. Use Open in browser for now.')
                 else:
@@ -605,7 +608,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 status = maintenance.status()
                 installer, version = maintenance.viewer_installer()
                 self.reply_json(200, {**status, 'backup_transfer_allowed': self.backup_transfer_allowed(),
-                                      'viewer_installer_available': installer is not None, 'viewer_version': version})
+                                      'viewer_installer_available': installer is not None, 'viewer_version': version,
+                                      'viewer_versions': list(maintenance.viewer_installers())})
                 return
             if url.path == '/api/maintenance/backup':
                 self.backup_download(parse_qs(url.query).get('id', [''])[0])

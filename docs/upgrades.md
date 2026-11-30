@@ -26,7 +26,7 @@ In **Backups & updates**, choose **Daily** or **Weekly** and save. Weekly is the
 
 Windows viewer releases use their own `windows-vX.Y.Z` tags. The Windows build publishes the setup executable and its SHA-256 checksum. Server releases and Windows releases can be published independently.
 
-The host maintenance worker checks both tracks on the selected schedule. An administrator downloads the verified installer under **Backups & updates → Windows viewer**. The download remains available if a subsequent check fails. The installed viewer shows its version in its toolbar. Close it and run the installer to update in place.
+The host maintenance worker checks both tracks on the selected schedule. An administrator downloads the verified installer under **Backups & updates → Windows viewer**. The version picker lists verified installers cached by the worker, with the latest selected initially. Choose an earlier version to roll the Windows viewer back. Previously verified installers remain available if a subsequent check fails. The installed viewer shows its version in its toolbar. Close it and run the installer to update in place.
 
 An existing native worker needs the updated `maintenance-worker.py` and `github-releases.py` from the reviewed server release. Replace those two files together while the worker is idle, preserving its configuration, exchange, backups, and private state. Restart only the maintenance worker and check its heartbeat. The server release includes the web download controls.
 

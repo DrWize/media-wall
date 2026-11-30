@@ -294,7 +294,16 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 401)
         _, raw = call('/api/auth/setup', {'username':'fixture-admin','password':'synthetic-test-password'})
         self.assertEqual(call('/downloads/MediaWallDisplay-Setup.exe'), (200, b'MZ fixture'))
-        self.assertEqual(json.loads(call('/api/maintenance')[1])['viewer_version'], '0.2.0')
+        older = self.root / 'old-fixture.exe'
+        older.write_bytes(b'MZ previous viewer')
+        self.worker.prepare_viewer('0.1.9', older, host.digest(older))
+        self.assertEqual(call('/downloads/MediaWallDisplay-Setup.exe?version=0.1.9'), (200, b'MZ previous viewer'))
+        self.assertEqual(call('/downloads/MediaWallDisplay-Setup.exe'), (200, b'MZ fixture'))
+        with self.assertRaises(HTTPError) as caught: call('/downloads/MediaWallDisplay-Setup.exe?version=999.0.0')
+        self.assertEqual(caught.exception.code, 404)
+        catalog = json.loads(call('/api/maintenance')[1])
+        self.assertEqual(catalog['viewer_version'], '0.2.0')
+        self.assertEqual(catalog['viewer_versions'], ['0.2.0', '0.1.9'])
         csrf=json.loads(raw)['csrf']
         with self.assertRaises(HTTPError) as caught: call('/api/maintenance',self.request())
         self.assertEqual(caught.exception.code,403)

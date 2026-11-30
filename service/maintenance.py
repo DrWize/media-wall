@@ -37,19 +37,47 @@ def exchange_root():
     return Path(value) if value else None
 
 
-def viewer_installer():
+VIEWER_VERSION = re.compile(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)')
+VIEWER_EXE = 'MediaWallDisplay-Setup.exe'
+
+
+def viewer_installers():
     root = exchange_root()
-    if root:
+    if not root:
+        return {}
+    catalog = {}
+    for directory in (root / 'windows-viewer').glob('*'):
+        version = directory.name
+        if not VIEWER_VERSION.fullmatch(version):
+            continue
+        installer = directory / VIEWER_EXE
         try:
-            record = json.loads((root / 'windows-viewer.json').read_text(encoding='utf-8'))
-            version = record['version']
-            if re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
-                installer = root / 'windows-viewer' / version / 'MediaWallDisplay-Setup.exe'
-                if installer.is_file():
-                    return installer, version
+            record = json.loads((directory / 'verified.json').read_text(encoding='utf-8'))
+            if (record['version'] == version and re.fullmatch('[a-f0-9]{64}', record['sha256'])
+                    and installer.is_file()):
+                catalog[version] = installer
         except (OSError, ValueError, KeyError, TypeError):
-            pass
-    bundled = Path(__file__).with_name('downloads') / 'MediaWallDisplay-Setup.exe'
+            continue
+    # Current installer metadata from older workers is still trusted.
+    try:
+        version = json.loads((root / 'windows-viewer.json').read_text(encoding='utf-8'))['version']
+        if VIEWER_VERSION.fullmatch(version):
+            installer = root / 'windows-viewer' / version / VIEWER_EXE
+            if installer.is_file():
+                catalog[version] = installer
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return dict(sorted(catalog.items(), key=lambda item: tuple(map(int, item[0].split('.'))), reverse=True))
+
+
+def viewer_installer(version=None):
+    catalog = viewer_installers()
+    if version is not None:
+        return catalog.get(version), version if version in catalog else None
+    if catalog:
+        latest = next(iter(catalog))
+        return catalog[latest], latest
+    bundled = Path(__file__).with_name('downloads') / VIEWER_EXE
     return (bundled, None) if bundled.is_file() else (None, None)
 
 

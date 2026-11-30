@@ -41,7 +41,7 @@ Accounts, sessions and setup progress survive restart/recreation because `/data`
 Run the Python regression independently of household services:
 
 ```powershell
-docker run --rm --network none --read-only --tmpfs /tmp --entrypoint python media-wall-platform:1.4.3 -m unittest discover -s tests
+docker run --rm --network none --read-only --tmpfs /tmp --entrypoint python media-wall-platform:1.4.4 -m unittest discover -s tests
 ```
 
 Container acceptance does not verify systemd, native install/rollback scripts, VM boot or physical displays. Evidence is recorded in [verification](verification.md).

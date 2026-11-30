@@ -13,8 +13,10 @@
 <section><h2>Windows viewer</h2>
 <p id="viewer-version">Checking installer availability…</p>
 <p id="viewer-check-result" role="status"></p>
+<label id="viewer-version-label" for="viewer-selection" hidden>Installer version</label>
+<select id="viewer-selection" hidden></select>
 <a id="viewer-download" href="/downloads/MediaWallDisplay-Setup.exe" hidden>Download installer</a>
-<p>The viewer shows its installed version in the toolbar. Close it before running a new installer.</p></section>
+<p>The viewer shows its installed version in the toolbar. Close it before running the installer for the version you want.</p></section>
 <section><h2>Complete backups</h2><p>Save the application and its matching data for recovery.</p><button id="backup" disabled>Create backup</button><p id="latest">No backups yet.</p>
 <p id="transfer-help" hidden>Use the maintenance page over HTTPS or a local SSH tunnel to transfer backups. Backup files contain saved credentials.</p>
 <div id="backup-transfer" hidden><button id="backup-download" disabled>Download selected backup</button>

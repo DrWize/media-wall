@@ -217,8 +217,6 @@ class Worker:
         if not re.fullmatch('[a-f0-9]{64}', expected):
             raise ValueError('Invalid Windows viewer checksum')
         current = self.viewer_record()
-        if current and tuple(map(int, current['version'].split('.'))) > tuple(map(int, version.split('.'))):
-            raise ValueError('A newer Windows viewer installer is already available')
         destination.mkdir(exist_ok=True, mode=0o755)
         destination.chmod(0o755)
         temporary = destination / (uuid.uuid4().hex + '.tmp')
@@ -233,7 +231,10 @@ class Worker:
             else:
                 temporary.chmod(0o644)
                 os.replace(temporary, installer)
-            write_json(self.exchange / 'windows-viewer.json', {'version': version, 'sha256': expected}, public=True)
+            record = {'version': version, 'sha256': expected}
+            write_json(destination / 'verified.json', record, public=True)
+            if not current or tuple(map(int, current['version'].split('.'))) <= tuple(map(int, version.split('.'))):
+                write_json(self.exchange / 'windows-viewer.json', record, public=True)
         finally:
             temporary.unlink(missing_ok=True)
 

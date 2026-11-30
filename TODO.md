@@ -4,6 +4,8 @@ This page tracks open work. See the [documentation index](docs/README.md) for se
 
 ## GitHub releases and portable settings
 
+- Server 1.4.4 adds a Windows installer version picker, including verified earlier releases cached by the worker.
+
 - Windows viewer 0.2.1 uses the existing Media Wall icon in the installer, app window and Windows shortcuts.
 - Windows viewer 0.2.0 ships separately from server 1.4.3. The maintenance page offers the verified installer download alongside server updates. Windows 11 interactive upgrade and resize acceptance remain open.
 

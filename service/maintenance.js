@@ -26,6 +26,14 @@
     el('backup-download').disabled = blocked || !el('restore-selection').value;
     el('backup-upload').disabled = blocked || !el('backup-file').files.length;
   }
+  function viewerLink() {
+    const version = el('viewer-selection').value;
+    const link = el('viewer-download');
+    link.hidden = !current?.viewer_installer_available;
+    link.href = '/downloads/MediaWallDisplay-Setup.exe' + (version ? '?version=' + encodeURIComponent(version) : '');
+  }
+  el('viewer-selection').onchange = viewerLink;
+
   async function refresh() {
     try {
       const auth = await fetch('/api/auth/status', {cache:'no-store'}).then(r => r.json());
@@ -38,7 +46,12 @@
       el('installed').textContent = current.installed || 'Unavailable';
       const github = current.github_updates;
       el('github-updates').hidden = !github;
-      el('viewer-download').hidden = !current.viewer_installer_available;
+      const viewerVersions = current.viewer_versions || [];
+      el('viewer-selection').hidden = el('viewer-version-label').hidden = !viewerVersions.length;
+      options('viewer-selection', viewerVersions.map(version => ({
+        id:version, label:version === current.viewer_version ? version + ' (latest)' : version
+      })), 'No verified installers available');
+      viewerLink();
       el('viewer-version').textContent = current.viewer_version
         ? 'Available installer: ' + current.viewer_version
         : current.viewer_installer_available ? 'Installer available' : 'No installer available';
