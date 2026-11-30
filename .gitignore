@@ -37,3 +37,5 @@ htmlcov/
 
 # Build metadata is generated inside the Docker image.
 service/build-info.json
+
+/service/downloads/MediaWallDisplay-Setup.exe.sha256

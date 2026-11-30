@@ -1,3 +1,5 @@
+param([string]$ExpectedVersion)
+
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $projectFile = Join-Path $projectRoot 'desktop\MediaWallDisplay\MediaWallDisplay.csproj'
@@ -12,5 +14,11 @@ if ($check.ExitCode -ne 0) { throw 'Desktop security and window-preference check
 $downloadDirectory = Join-Path $projectRoot 'service\downloads'
 New-Item -ItemType Directory -Path $downloadDirectory -Force | Out-Null
 $setup = Join-Path $downloadDirectory 'MediaWallDisplay-Setup.exe'
+$productVersion = (Get-Item -LiteralPath $executable).VersionInfo.ProductVersion -split '\+', 2
+if ($ExpectedVersion -and $productVersion[0] -ne $ExpectedVersion) {
+    throw "Viewer version $($productVersion[0]) does not match release version $ExpectedVersion."
+}
 Copy-Item -LiteralPath $executable -Destination $setup -Force
+$hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -LiteralPath "$setup.sha256" -Encoding ascii -Value "$hash  MediaWallDisplay-Setup.exe"
 Get-FileHash -LiteralPath $setup -Algorithm SHA256 | Select-Object Path, Hash

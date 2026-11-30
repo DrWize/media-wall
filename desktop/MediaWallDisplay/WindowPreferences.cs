@@ -9,7 +9,7 @@ using Forms = System.Windows.Forms;
 namespace MediaWallDisplay;
 
 internal sealed record WindowPreferences(string Server, string Display, double Left = 100, double Top = 100,
-    double Width = 600, double Height = 600, bool Topmost = false)
+    double Width = 400, double Height = 600, bool Topmost = false, bool FreeResize = false)
 {
     internal static string? TestRoot;
     public static string Root => TestRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MediaWallDisplay");
@@ -59,6 +59,11 @@ internal sealed record WindowPreferences(string Server, string Display, double L
         var area = Forms.Screen.FromRectangle(pixel).WorkingArea;
         var work = new Rect(area.Left / scaleX, area.Top / scaleY, area.Width / scaleX, area.Height / scaleY);
         width = Math.Min(width, work.Width); height = Math.Min(height, work.Height);
+        if (!FreeResize)
+        {
+            width = Math.Min(width, height * 2 / 3);
+            height = width * 3 / 2;
+        }
         return new Rect(Math.Clamp(left, work.Left, work.Right - width),
             Math.Clamp(top, work.Top, work.Bottom - height), width, height);
     }

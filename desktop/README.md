@@ -10,6 +10,12 @@ Media Wall Display is a Windows x64 desktop viewer for an existing Media Wall sc
 
 If the installer is unavailable or Windows does not open the viewer, select **Open in browser** on the display card. On a different computer, use the server’s network address. A link created at localhost or 127.0.0.1 points back to the computer that opens it.
 
+## Resize and update the viewer
+
+The window defaults to 2:3 portrait. Click **2:3** in the toolbar to switch to free resize or **Free** to lock the ratio again. The viewer remembers this choice per display. It shows its own version in the toolbar.
+
+Open **Backups & updates → Windows viewer** to check the available installer version. Close the viewer, download and run the new installer, then open the same display again.
+
 ## Build the installer
 
 On a Windows x64 development machine with the .NET 10 SDK, run this from the repository root:

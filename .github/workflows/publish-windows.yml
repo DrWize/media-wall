@@ -1,0 +1,40 @@
+name: Publish Windows viewer
+on:
+  push:
+    tags: ['windows-v*']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing Windows viewer tag to publish
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.release_tag || github.ref }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and verify viewer
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          if ($env:RELEASE_TAG -cnotmatch '^windows-v([0-9]+\.[0-9]+\.[0-9]+)$') { throw 'Invalid Windows release tag' }
+          .\scripts\Build-Desktop.ps1 -ExpectedVersion $Matches[1]
+      - name: Publish viewer assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          gh release create $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --verify-tag --latest=false --title "Windows Media Wall Display $($env:RELEASE_TAG.Substring(9))" service/downloads/MediaWallDisplay-Setup.exe service/downloads/MediaWallDisplay-Setup.exe.sha256
+          exit $LASTEXITCODE

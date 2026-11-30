@@ -11,6 +11,7 @@ namespace MediaWallDisplay;
 
 internal static class Installation
 {
+    internal static string AppVersion => typeof(Installation).Assembly.GetName().Version!.ToString(3);
     private static string InstallDirectory => Path.Combine(WindowPreferences.Root, "app");
     private static string Executable => Path.Combine(InstallDirectory, "MediaWallDisplay.exe");
     private const string Protocol = @"Software\Classes\mediawall";
@@ -46,7 +47,7 @@ internal static class Installation
         }
         using (var uninstall = Registry.CurrentUser.CreateSubKey(UninstallKey))
         {
-            uninstall.SetValue("DisplayName", "Media Wall Display"); uninstall.SetValue("DisplayVersion", "0.1.0");
+            uninstall.SetValue("DisplayName", "Media Wall Display"); uninstall.SetValue("DisplayVersion", AppVersion);
             uninstall.SetValue("Publisher", "Media Wall"); uninstall.SetValue("InstallLocation", InstallDirectory);
             uninstall.SetValue("UninstallString", $"\"{Executable}\" --uninstall");
             uninstall.SetValue("NoModify", 1); uninstall.SetValue("NoRepair", 1);
