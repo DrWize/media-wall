@@ -4,6 +4,8 @@ This page tracks open work. See the [documentation index](docs/README.md) for se
 
 ## GitHub releases and portable settings
 
+- Windows viewer 0.2.2 uses a small installer that checks for the Microsoft .NET 10 Desktop Runtime. If it is missing, setup opens Microsoft's download page.
+
 - Server 1.4.4 adds a Windows installer version picker, including verified earlier releases cached by the worker.
 
 - Windows viewer 0.2.1 uses the existing Media Wall icon in the installer, app window and Windows shortcuts.
