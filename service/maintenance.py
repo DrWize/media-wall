@@ -37,6 +37,22 @@ def exchange_root():
     return Path(value) if value else None
 
 
+def viewer_installer():
+    root = exchange_root()
+    if root:
+        try:
+            record = json.loads((root / 'windows-viewer.json').read_text(encoding='utf-8'))
+            version = record['version']
+            if re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+                installer = root / 'windows-viewer' / version / 'MediaWallDisplay-Setup.exe'
+                if installer.is_file():
+                    return installer, version
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    bundled = Path(__file__).with_name('downloads') / 'MediaWallDisplay-Setup.exe'
+    return (bundled, None) if bundled.is_file() else (None, None)
+
+
 def status():
     root = exchange_root()
     unavailable = {'available': False, 'message': 'Maintenance is not connected. Install the host maintenance worker.',

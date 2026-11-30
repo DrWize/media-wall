@@ -52,6 +52,26 @@ class GitHubReleaseTests(unittest.TestCase):
                     github_releases.stage(worker, config)
             self.assertEqual(worker.register.call_count, 1)
 
+    def test_viewer_release_selects_latest_stable_windows_version(self):
+        releases = [
+            {'tag_name': 'v9.0.0', 'draft': False, 'prerelease': False},
+            {'tag_name': 'windows-v0.3.0', 'draft': False, 'prerelease': True},
+            {'tag_name': 'windows-v0.2.0', 'draft': False, 'prerelease': False},
+            {'tag_name': 'windows-v0.1.0', 'draft': False, 'prerelease': False},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            worker = Mock(state=Path(directory))
+            worker.viewer_record.return_value = None
+            expected = 'a' * 64
+            with (patch.object(github_releases, 'github_source', return_value=('fixture', 'fixture')),
+                  patch.object(github_releases, 'get', return_value=json.dumps(releases)),
+                  patch.object(github_releases, 'release_asset', side_effect=[
+                      f'{expected}  {github_releases.INSTALLER}'.encode(), None]) as asset):
+                self.assertIn('0.2.0', github_releases.stage_viewer(worker, {}))
+            self.assertEqual(asset.call_args_list[0].args[2]['tag_name'], 'windows-v0.2.0')
+            self.assertEqual(worker.prepare_viewer.call_args.args[0], '0.2.0')
+            self.assertEqual(worker.prepare_viewer.call_args.args[2], expected)
+
     def test_native_archive_rejects_traversal(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -112,9 +132,20 @@ class MaintenanceTests(unittest.TestCase):
                 patch.object(host.importlib.util, 'spec_from_file_location') as spec:
             spec.return_value.loader = Mock()
             module.return_value.stage.return_value = 'Fixture release is ready'
+            module.return_value.stage_viewer.return_value = 'Viewer fixture is ready'
             self.worker.update_check('now')
         self.assertEqual(self.worker.check_status['next'], scheduled)
         self.assertEqual(self.worker.check_status['result'], 'Fixture release is ready')
+
+    def test_viewer_checksum_failure_keeps_previous_download(self):
+        source = self.root / 'fixture.exe'
+        source.write_bytes(b'MZ fixture')
+        self.worker.prepare_viewer('0.2.0', source, host.digest(source))
+        installer, version = maintenance.viewer_installer()
+        self.assertEqual((installer.read_bytes(), version), (b'MZ fixture', '0.2.0'))
+        with self.assertRaisesRegex(ValueError, 'checksum'):
+            self.worker.prepare_viewer('0.3.0', source, '0' * 64)
+        self.assertEqual(maintenance.viewer_installer(), (installer, '0.2.0'))
 
     def test_offline_and_interrupted_disable_actions(self):
         value = maintenance.status(); value['heartbeat'] = time.time() - 30
@@ -256,7 +287,14 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(caught.exception.code,401)
         with self.assertRaises(HTTPError) as caught: call('/api/maintenance/backup?id=fixture')
         self.assertEqual(caught.exception.code,401)
+        source = self.root / 'fixture.exe'
+        source.write_bytes(b'MZ fixture')
+        self.worker.prepare_viewer('0.2.0', source, host.digest(source))
+        with self.assertRaises(HTTPError) as caught: call('/downloads/MediaWallDisplay-Setup.exe')
+        self.assertEqual(caught.exception.code, 401)
         _, raw = call('/api/auth/setup', {'username':'fixture-admin','password':'synthetic-test-password'})
+        self.assertEqual(call('/downloads/MediaWallDisplay-Setup.exe'), (200, b'MZ fixture'))
+        self.assertEqual(json.loads(call('/api/maintenance')[1])['viewer_version'], '0.2.0')
         csrf=json.loads(raw)['csrf']
         with self.assertRaises(HTTPError) as caught: call('/api/maintenance',self.request())
         self.assertEqual(caught.exception.code,403)

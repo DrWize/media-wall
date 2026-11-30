@@ -38,6 +38,11 @@
       el('installed').textContent = current.installed || 'Unavailable';
       const github = current.github_updates;
       el('github-updates').hidden = !github;
+      el('viewer-download').hidden = !current.viewer_installer_available;
+      el('viewer-version').textContent = current.viewer_version
+        ? 'Available installer: ' + current.viewer_version
+        : current.viewer_installer_available ? 'Installer available' : 'No installer available';
+      el('viewer-check-result').textContent = github?.viewer_result || '';
       if (github) {
         const date = value => value ? new Date(value * 1000).toLocaleString() : '—';
         if (!intervalEdited) el('github-interval').value = github.interval;

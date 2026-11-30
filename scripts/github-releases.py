@@ -13,6 +13,8 @@ from urllib.request import Request, urlopen
 
 TAG = re.compile(r'v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)')
 LIMIT = 128 * 1024 * 1024
+INSTALLER = 'MediaWallDisplay-Setup.exe'
+VIEWER_TAG = 'windows-v'
 
 
 def version(value):
@@ -48,7 +50,7 @@ def extract(archive, destination):
         package.extractall(destination, members=members, filter='data')
 
 
-def stage(worker, config):
+def github_source(config):
     repository = config['repository']
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
         raise ValueError('Invalid GitHub repository')
@@ -58,7 +60,27 @@ def stage(worker, config):
     token = token_file.read_text(encoding='utf-8').strip()
     if not token:
         raise ValueError('GitHub credential file is empty')
-    api = 'https://api.github.com/repos/' + repository
+    return 'https://api.github.com/repos/' + repository, token
+
+
+def release_asset(api, token, release, name, limit, destination=None):
+    identifier = next((asset['id'] for asset in release['assets'] if asset['name'] == name), None)
+    if type(identifier) is not int or identifier <= 0:
+        raise ValueError('Missing or invalid release asset')
+    return get(f'{api}/releases/assets/{identifier}', token, 'application/octet-stream',
+               limit, destination)
+
+
+def read_checksum(data, filename):
+    expected = data.decode('ascii').split()
+    if len(expected) != 2 or expected[1] != filename or not re.fullmatch('[a-f0-9]{64}', expected[0]):
+        raise ValueError('Invalid release checksum')
+    return expected[0]
+
+
+def stage(worker, config):
+    api, token = github_source(config)
+    repository = config['repository']
     release = json.loads(get(api + '/releases/latest', token, 'application/vnd.github+json', 1024 * 1024))
     tag = release['tag_name']
     candidate = version(tag)
@@ -76,14 +98,8 @@ def stage(worker, config):
         return 'Already on the latest stable version.'
     if (worker.releases / (tag + '.json')).exists():
         return tag + ' is ready to install.'
-    assets = {asset['name']: asset['id'] for asset in release['assets']}
-
     def asset(name, limit, destination=None):
-        identifier = assets[name]
-        if type(identifier) is not int or identifier <= 0:
-            raise ValueError('Invalid release asset identity')
-        return get(f'{api}/releases/assets/{identifier}', token, 'application/octet-stream',
-                   limit, destination)
+        return release_asset(api, token, release, name, limit, destination)
 
     if worker.lc:
         metadata = json.loads(asset('media-wall-image.json', 16384))
@@ -99,13 +115,11 @@ def stage(worker, config):
         with tempfile.TemporaryDirectory(dir=worker.state) as directory:
             directory = Path(directory)
             archive = directory / archive_name
-            expected = asset(archive_name + '.sha256', 4096).decode('ascii').split()
-            if len(expected) != 2 or expected[1] != archive_name or not re.fullmatch('[a-f0-9]{64}', expected[0]):
-                raise ValueError('Invalid native release checksum')
+            expected = read_checksum(asset(archive_name + '.sha256', 4096), archive_name)
             asset(archive_name, LIMIT, archive)
             with archive.open('rb') as stream:
                 actual = hashlib.file_digest(stream, 'sha256').hexdigest()
-            if actual != expected[0]:
+            if actual != expected:
                 raise ValueError('Native release checksum mismatch')
             source = directory / 'source'
             source.mkdir()
@@ -127,3 +141,30 @@ def stage(worker, config):
                 raise
     worker.refresh_catalog()
     return tag + ' is ready to install.'
+
+
+def stage_viewer(worker, config):
+    api, token = github_source(config)
+    releases = []
+    for page in range(1, 11):
+        batch = json.loads(get(f'{api}/releases?per_page=100&page={page}', token,
+                               'application/vnd.github+json', 8 * 1024 * 1024))
+        releases.extend(release for release in batch if not release['draft'] and not release['prerelease']
+                        and release['tag_name'].startswith(VIEWER_TAG)
+                        and version(release['tag_name'].removeprefix(VIEWER_TAG)))
+        if len(batch) < 100:
+            break
+    if not releases:
+        return 'No stable Windows viewer installer found.'
+    release = max(releases, key=lambda item: version(item['tag_name'].removeprefix(VIEWER_TAG)))
+    tag = release['tag_name']
+    viewer_version = tag.removeprefix(VIEWER_TAG)
+    current = worker.viewer_record()
+    if current and version(current['version']) >= version(viewer_version):
+        return 'The latest Windows viewer installer is available.'
+    expected = read_checksum(release_asset(api, token, release, INSTALLER + '.sha256', 4096), INSTALLER)
+    with tempfile.TemporaryDirectory(dir=worker.state) as directory:
+        installer = Path(directory) / INSTALLER
+        release_asset(api, token, release, INSTALLER, LIMIT, installer)
+        worker.prepare_viewer(viewer_version, installer, expected)
+    return 'Windows viewer ' + viewer_version + ' is ready to download.'

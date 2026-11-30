@@ -74,6 +74,13 @@ def tree_hash(path):
     return output
 
 
+def load_github():
+    spec = importlib.util.spec_from_file_location('maintenance_github', ROOT / 'scripts/github-releases.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def load_lifecycle():
     spec = importlib.util.spec_from_file_location('maintenance_lifecycle', ROOT / 'scripts/docker-lifecycle.py')
     module = importlib.util.module_from_spec(spec)
@@ -185,6 +192,50 @@ class Worker:
             label = self.release_label(record['release'])
             backups.append({'id': path.stem, 'label': record['created'] + ' · ' + label, 'created':record['created'], 'release':label})
         self.backup_catalog = sorted(backups, key=lambda item: item['created'], reverse=True)
+
+    def viewer_record(self):
+        try:
+            record = read_json(self.exchange / 'windows-viewer.json')
+            version = record['version']
+            if re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version) and (
+                    self.exchange / 'windows-viewer' / version / 'MediaWallDisplay-Setup.exe').is_file():
+                return record
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return None
+
+    def prepare_viewer(self, version, source, expected):
+        if not re.fullmatch(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)', version):
+            raise ValueError('Invalid Windows viewer version')
+        root = self.exchange / 'windows-viewer'
+        root.mkdir(exist_ok=True, mode=0o755)
+        root.chmod(0o755)
+        destination = root / version
+        installer = destination / 'MediaWallDisplay-Setup.exe'
+        if not source.is_file() or source.stat().st_size > 128 * 1024 * 1024:
+            raise ValueError('Invalid Windows viewer installer size')
+        if not re.fullmatch('[a-f0-9]{64}', expected):
+            raise ValueError('Invalid Windows viewer checksum')
+        current = self.viewer_record()
+        if current and tuple(map(int, current['version'].split('.'))) > tuple(map(int, version.split('.'))):
+            raise ValueError('A newer Windows viewer installer is already available')
+        destination.mkdir(exist_ok=True, mode=0o755)
+        destination.chmod(0o755)
+        temporary = destination / (uuid.uuid4().hex + '.tmp')
+        try:
+            shutil.copyfile(source, temporary)
+            with temporary.open('rb') as stream:
+                if stream.read(2) != b'MZ' or digest(temporary) != expected:
+                    raise ValueError('Windows viewer installer failed checksum or executable validation')
+            if installer.exists():
+                if digest(installer) != expected:
+                    raise ValueError('Windows viewer release version already exists with different bytes')
+            else:
+                temporary.chmod(0o644)
+                os.replace(temporary, installer)
+            write_json(self.exchange / 'windows-viewer.json', {'version': version, 'sha256': expected}, public=True)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     def release_label(self, identity):
         for path in self.releases.glob('*.json'):
@@ -505,15 +556,16 @@ class Worker:
                 self.check_status['next'] = now + days * 86400
             self.check_status.update(last=now, result='Checking GitHub releases…', checking=True)
             write_json(self.check_path, self.check_status)
-            try:
-                spec = importlib.util.spec_from_file_location('maintenance_github', ROOT / 'scripts/github-releases.py')
-                module = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(module)
-                result = module.stage(self, self.github)
-            except Exception as error:
-                print(f'GitHub release check failed ({type(error).__name__}). Check host release configuration and artifacts.', flush=True)
-                result = 'GitHub release check failed. Check host release configuration and artifacts.'
-            self.check_status.update(result=result, checking=False)
+            def run_check(operation, label):
+                try:
+                    return operation(self, self.github)
+                except Exception as error:
+                    print(f'{label} release check failed ({type(error).__name__}).', flush=True)
+                    return f'{label} release check failed. Check host release configuration and artifacts.'
+            module = load_github()
+            result = run_check(module.stage, 'Server')
+            viewer_result = run_check(module.stage_viewer, 'Windows viewer')
+            self.check_status.update(result=result, viewer_result=viewer_result, checking=False)
         write_json(self.check_path, self.check_status)
 
     def consume(self):
@@ -638,6 +690,10 @@ def main():
     prepare = commands.add_parser('prepare')
     prepare.add_argument('--id', required=True)
     prepare.add_argument('--source', required=True)
+    prepare_viewer = commands.add_parser('prepare-viewer')
+    prepare_viewer.add_argument('--version', required=True)
+    prepare_viewer.add_argument('--source', required=True, type=Path)
+    prepare_viewer.add_argument('--checksum', required=True, type=Path)
     reconcile = commands.add_parser('reconcile')
     reconcile.add_argument('--expected-installed', required=True)
     reconcile.add_argument('--acknowledge-inspection', action='store_true', required=True)
@@ -650,6 +706,11 @@ def main():
     if worker_args.command == 'prepare':
         worker.register(worker_args.id, worker_args.source)
         print('Prepared release registered. The worker refreshes its catalog within 30 seconds.')
+    elif worker_args.command == 'prepare-viewer':
+        github = load_github()
+        expected = github.read_checksum(worker_args.checksum.read_bytes(), github.INSTALLER)
+        worker.prepare_viewer(worker_args.version, worker_args.source, expected)
+        print('Verified Windows viewer installer is ready to download.')
     elif worker_args.command == 'reconcile':
         # Require the worker to be stopped during host reconciliation.
         with (worker.state / 'worker.lock').open('a+b') as lock:

@@ -493,8 +493,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
             if url.path == '/downloads/MediaWallDisplay-Setup.exe':
                 if not self.require_auth():
                     return
-                installer = Path(__file__).with_name('downloads') / 'MediaWallDisplay-Setup.exe'
-                if not installer.is_file():
+                installer, _ = maintenance.viewer_installer()
+                if installer is None:
                     self.reply(404, 'Desktop installer unavailable. Use Open in browser for now.')
                 else:
                     self.reply_installer(installer)
@@ -578,7 +578,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 self.reply_json(200, {'service_version': VERSION,
                                       'setup_required': self.server.settings.setup_required() if self.server.settings else False,
                                       'onboarding_required': onboarding_required(self.server.settings.snapshot()) if self.server.settings else False,
-                                      **({'desktop_installer_available': Path(__file__).with_name('downloads').joinpath('MediaWallDisplay-Setup.exe').is_file()} if session else {}),
+                                      **({'desktop_installer_available': maintenance.viewer_installer()[0] is not None} if session else {}),
                                       'authenticated': bool(session), 'csrf': session.get('csrf') if session else None})
                 return
             if url.path in ('/login', '/auth.js', '/auth.css'):
@@ -603,7 +603,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 return
             if url.path == '/api/maintenance':
                 status = maintenance.status()
-                self.reply_json(200, {**status, 'backup_transfer_allowed': self.backup_transfer_allowed()})
+                installer, version = maintenance.viewer_installer()
+                self.reply_json(200, {**status, 'backup_transfer_allowed': self.backup_transfer_allowed(),
+                                      'viewer_installer_available': installer is not None, 'viewer_version': version})
                 return
             if url.path == '/api/maintenance/backup':
                 self.backup_download(parse_qs(url.query).get('id', [''])[0])

@@ -22,6 +22,14 @@ Set `installed_version` to the version currently running on the server if the in
 
 In **Backups & updates**, choose **Daily** or **Weekly** and save. Weekly is the default. **Check for updates** runs without changing the saved schedule. On a native server, a check stages a verified release and leaves activation to **Install update**.
 
+## Windows viewer releases
+
+Windows viewer releases use their own `windows-vX.Y.Z` tags. The Windows build publishes the setup executable and its SHA-256 checksum. Server releases and Windows releases can be published independently.
+
+The host maintenance worker checks both tracks on the selected schedule. An administrator downloads the verified installer under **Backups & updates → Windows viewer**. The download remains available if a subsequent check fails. The installed viewer shows its version in its toolbar. Close it and run the installer to update in place.
+
+An existing native worker needs the updated `maintenance-worker.py` and `github-releases.py` from the reviewed server release. Replace those two files together while the worker is idle, preserving its configuration, exchange, backups, and private state. Restart only the maintenance worker and check its heartbeat. The server release includes the web download controls.
+
 ## Portable settings
 
 In **Backups & updates → Portable settings**, export a versioned JSON file. The default omits tokens and passwords. To include them, select **Settings and API credentials** and confirm your administrator password. Keep that file private. Choose **API connections only** to export just saved integration credentials and their connection addresses. Importing that file updates the listed connections and preserves your other settings.

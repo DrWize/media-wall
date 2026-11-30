@@ -4,12 +4,17 @@
 <p>Keep Media Wall up to date and recover your installation. Displays briefly disconnect during maintenance.</p>
 <p id="connection" role="status" aria-live="polite">Connecting…</p>
 <p id="feedback" role="alert"></p><button id="retry" hidden>Retry the same request</button>
-<section><h2>Installed release</h2><p id="installed">Checking…</p></section>
+<section><h2>Media Wall server</h2><p id="installed">Checking…</p></section>
 <section id="github-updates" hidden><h2>GitHub release checks</h2>
 <label for="github-interval">Check frequency</label><select id="github-interval"><option value="daily">Daily</option><option value="weekly">Weekly</option></select>
 <button id="github-save">Save frequency</button><button id="github-check">Check for updates</button>
 <p id="github-status" role="status" aria-live="polite"></p></section>
 <section><h2>Prepared update</h2><label for="release">Verified release</label><select id="release"></select><p>Your current installation is backed up first. If the update fails, Media Wall attempts to restore it automatically.</p><button id="update" disabled>Install update</button></section>
+<section><h2>Windows viewer</h2>
+<p id="viewer-version">Checking installer availability…</p>
+<p id="viewer-check-result" role="status"></p>
+<a id="viewer-download" href="/downloads/MediaWallDisplay-Setup.exe" hidden>Download installer</a>
+<p>The viewer shows its installed version in the toolbar. Close it before running a new installer.</p></section>
 <section><h2>Complete backups</h2><p>Save the application and its matching data for recovery.</p><button id="backup" disabled>Create backup</button><p id="latest">No backups yet.</p>
 <p id="transfer-help" hidden>Use the maintenance page over HTTPS or a local SSH tunnel to transfer backups. Backup files contain saved credentials.</p>
 <div id="backup-transfer" hidden><button id="backup-download" disabled>Download selected backup</button>

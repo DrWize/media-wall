@@ -21,7 +21,7 @@ def main():
     (root / 'data').mkdir()
     compose = root / 'compose.json'
     config = {'services': {'preview': {
-        'image': 'media-wall-platform:1.4.2',
+        'image': 'media-wall-platform:1.4.3',
         'ports': ['127.0.0.1::8080'],
         'volumes': [{'type': 'bind', 'source': str(root / 'data'), 'target': '/data'}],
         'read_only': True, 'tmpfs': ['/tmp'], 'restart': 'no'}}}
@@ -46,7 +46,7 @@ def main():
         # Pin the allocated test port for recreation.
         config['services']['preview']['ports'] = [address + ':8080']
         lc.write_json(compose, config)
-        lc.health.check(url, '1.4.2', 30)
+        lc.health.check(url, '1.4.3', 30)
         cookies = http.cookiejar.CookieJar()
         client = build_opener(ProxyHandler({}), HTTPCookieProcessor(cookies))
         with client.open(Request(url + '/api/auth/setup', data=json.dumps({
@@ -65,7 +65,7 @@ def main():
         preserved()
         transaction = next(p for p in state.iterdir() if p.is_dir())
         lc.compose(project, state / 'active.json', 'restart', 'preview')
-        lc.health.check(url, '1.4.2', 30)
+        lc.health.check(url, '1.4.3', 30)
         preserved()
         execute('upgrade', '--compose', state / 'active.json', '--image', bad_image, '--url', url, success=False)
         preserved()
@@ -83,7 +83,7 @@ def main():
         active['services']['preview']['command'].remove('--preview-only')
         lc.write_json(state / 'active.json', active)
         lc.compose(project, state / 'active.json', 'up', '-d', '--no-build')
-        lc.health.check(url, '1.4.2', 30)
+        lc.health.check(url, '1.4.3', 30)
         preserved(preview=False)
         lc.compose(project, state / 'active.json', 'stop', 'preview')
         execute('upgrade', '--compose', state / 'active.json', '--image', 'media-wall-platform:lifecycle-test', '--url', url)
@@ -94,7 +94,7 @@ def main():
         current = json.loads(lc.docker('inspect', lc.compose(project, state / 'active.json', 'ps', '-a', '-q', 'preview')))[0]
         assert not current['State']['Running']
         lc.compose(project, state / 'active.json', 'start', 'preview')
-        lc.health.check(url, '1.4.2', 30)
+        lc.health.check(url, '1.4.3', 30)
         preserved(preview=False)
         print('PASS: actual Docker upgrade, failed migration recovery, matching-data rollback, '
               'restart/session persistence, preview/live modes, stopped-state preservation and corrupt-backup rejection.')

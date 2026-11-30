@@ -15,6 +15,12 @@
   "project_changes": [
     {
       "recorded": "2026-11-30",
+      "summary": "Reuse the maintenance worker and authenticated installer route for independent Windows viewer releases.",
+      "reused_paths": ["scripts/Build-Desktop.ps1", "scripts/maintenance-worker.py", "service/web.py"],
+      "evidence": "tests/test_maintenance.py and desktop viewer self-test"
+    },
+    {
+      "recorded": "2026-11-30",
       "summary": "Reuse the host maintenance queue and release registry for GitHub discovery, and reuse settings and logo validation for portable settings transfers.",
       "reused_paths": ["service/maintenance.py", "scripts/maintenance-worker.py", "service/settings.py", "service/channel_logos.py"],
       "evidence": "tests/test_maintenance.py, tests/test_settings_transfer.py"
