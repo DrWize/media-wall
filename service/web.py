@@ -653,7 +653,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 self.reply_json(200, {'keys': self.server.logo_api_keys.listing()})
                 return
             if url.path == '/api/channel-logos':
-                known = {('app_name', 'TV4'): {'kind': 'app_name', 'value': 'TV4', 'label': 'TV4 / TV4 Play'}}
+                known = {('app_name', name): {'kind': 'app_name', 'value': name, 'label': name}
+                         for name in ('TV4', 'TV4 Play', 'SVT', 'SVT Play')}
                 for snapshot in (self.server.live_state.snapshot(), self.server.onboarding_preview_state.snapshot()):
                     for source in snapshot['sources']:
                         for kind in ('app_name', 'app_id', 'channel'):
