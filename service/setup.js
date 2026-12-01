@@ -20,6 +20,59 @@ async function api(path,data){
   if(response.status===401){location.replace('/login');throw Error('Sign in to resume setup.');}
   const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed. Please retry.');return result;
 }
+function mountApiKeys(container){
+  const panel=document.createElement('details');
+  panel.className='optional';
+  panel.id='api-keys';
+  panel.innerHTML=`<summary>API keys</summary><p>Permission: Manage channel logos</p>
+    <form><label>Key name<input name="keyName" maxlength="80" required></label>
+    <label>Expires in days (optional)<input name="days" type="number" min="1" max="365"></label>
+    <button type="submit">Create key</button></form>
+    <div hidden><p>Copy this key now. It is shown once.</p><input aria-label="New API key" readonly></div>
+    <p role="status"></p><ul></ul>`;
+  container.append(panel);
+  const form=panel.querySelector('form'), result=panel.querySelector('div');
+  const status=panel.querySelector('[role=status]'), list=panel.querySelector('ul');
+  async function refresh(){
+    const {keys}=await api('/api/admin/api-keys');
+    list.replaceChildren(...keys.map(key=>{
+      const row=document.createElement('li'), revoke=document.createElement('button');
+      const expiry=key.expires_at===null?'No expiry':new Date(key.expires_at*1000).toLocaleString();
+      row.textContent=key.name+' · '+expiry+' ';
+      revoke.type='button';
+      revoke.textContent='Revoke';
+      revoke.onclick=()=>update(async()=>{
+        await api('/api/admin/api-keys/revoke',{id:key.id});
+        result.hidden=true;
+        result.querySelector('input').value='';
+        status.textContent='Key revoked.';
+      });
+      row.append(revoke);
+      return row;
+    }));
+  }
+  async function update(action){
+    if(form.querySelector('button').disabled)return;
+    form.querySelector('button').disabled=true;
+    status.textContent='';
+    try{await action();await refresh();}
+    catch(error){status.textContent=error.message;}
+    finally{form.querySelector('button').disabled=false;}
+  }
+  panel.addEventListener('toggle',()=>{if(panel.open)update(async()=>{});});
+  form.onsubmit=event=>{
+    event.preventDefault();
+    update(async()=>{
+      const fields=new FormData(form), days=fields.get('days');
+      const {token}=await api('/api/admin/api-keys/create',{
+        name:fields.get('keyName'),expires_in_days:days?Number(days):null
+      });
+      result.querySelector('input').value=token;
+      result.hidden=false;
+      form.reset();
+    });
+  };
+}
 function connections(){
   const result={};
   for(const [name,fields] of Object.entries({home_assistant:['url','token'],tmdb:['token'],plex:['server_url'],mqtt:['host','port','username','password']})){
@@ -76,7 +129,7 @@ function render(){
   if(ready){renderReady();return;}
   if(model.active_tab==='base')renderBase();else if(model.active_tab==='connections')renderConnect();else if(model.active_tab==='organize')renderOrganize();else renderDisplay();
   if(screenSetup){$('step-label').textContent=`${model.editing_display_id?'Edit':'Add'} a screen · Step ${screenSetup.step()} of 4`;$('back').hidden=screenSetup.step()===1;$('next').textContent=screenSetup.step()===4?(model.editing_display_id?'Save screen':'Create screen'):screenSetup.step()===3?'Preview →':'Next →';}
-  $('content').querySelectorAll('input,select').forEach(input=>{if(!screenSetup&&!input.closest('#password-form,.device-picker,#channel-logos')&&!input.matches('[data-picker-context]'))input.addEventListener('input',scheduleSave);});
+  $('content').querySelectorAll('input,select').forEach(input=>{if(!screenSetup&&!input.closest('#password-form,.device-picker,#channel-logos,#api-keys')&&!input.matches('[data-picker-context]'))input.addEventListener('input',scheduleSave);});
 }
 function mountDevices(id,mode){
   activePicker=picker.mount($(id),{id,state:pickerStates[mode],players:()=>model.players,rooms:()=>model.rooms,homes:()=>model.homes,
@@ -100,6 +153,7 @@ function mountDevices(id,mode){
 function renderBase(){
   const home=model.homes[0];
   $('content').innerHTML=`<h1>Set up your base</h1><p>Your account is ready. Choose your home defaults, then connect your media.</p><div class="card"><h3>Administrator</h3><p>Signed in as <strong>${escapeText(model.base.username)}</strong>.</p><p class="muted">Media Wall address: ${escapeText(location.origin)}</p></div><h2>Home defaults</h2><label>First home name<input id="base-home" value="${escapeText(home.name)}"></label><div class="grid"><label>Home timezone<input id="base-zone" value="${escapeText(home.timezone)}" placeholder="Europe/Stockholm"></label><label>Clock format<select id="base-clock">${option('24h','24-hour',model.base.clock_format)}${option('12h','12-hour',model.base.clock_format)}</select></label></div><p class="muted">New displays use their home timezone. Each display can have a different clock timezone; weather locations stay independent.</p><details class="optional"><summary>Change administrator password</summary><form id="password-form"><label>Current password<input id="current-password" type="password" autocomplete="current-password" required></label><label>New password<input id="new-password" type="password" autocomplete="new-password" minlength="10" required></label><label>Confirm new password<input id="confirm-password" type="password" autocomplete="new-password" minlength="10" required></label><button type="submit">Change password</button><p class="muted">Changing your password signs out all sessions.</p></form></details>`;
+  mountApiKeys($('content'));
   $('password-form').onsubmit=event=>{event.preventDefault();if($('new-password').value!==$('confirm-password').value){showError(Error('Passwords do not match.'));return;}const credentials={current_password:$('current-password').value,new_password:$('new-password').value};run(async()=>{await saveAction('save');await api('/api/auth/password',credentials);location.replace('/login');});};
 }
 function renderConnect(){

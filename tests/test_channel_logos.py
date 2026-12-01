@@ -3,13 +3,14 @@ import io
 import json
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from PIL import Image
 from service.app import DisplayService
-from service.channel_logos import ChannelLogos
+from service.channel_logos import ChannelLogos, FORMATS, MAX_LOGO_BYTES, SHARED_DIRECTORY, shared_logos
 from service.providers import MetadataEnricher
 from service.settings import SettingsStore
 from service.web import start_preview
@@ -39,12 +40,12 @@ class LogoTests(unittest.TestCase):
     def test_upload_persists_replaces_removes_and_strips_metadata(self):
         record = self.logos.upload('app_name', 'TV4', jpg())
         reopened = ChannelLogos(self.root)
-        self.assertIsNotNone(reopened.match({'app_name': 'TV4 Play'}))
+        self.assertIsNone(reopened.match({'app_name': 'TV4 Play'}))
         self.assertIsNotNone(reopened.match({'channel': 'TV4', 'app_name': 'IPTV player'}))
         self.assertEqual(len(reopened.public()), 1)
         image = Image.open(io.BytesIO(reopened.image(record['id'])))
         self.assertEqual(image.getexif(), {})
-        second = self.logos.upload('app_name', 'tv4 play', jpg('blue'))
+        second = self.logos.upload('app_name', 'tv4', jpg('blue'))
         self.assertEqual(second['id'], record['id'])
         self.assertNotEqual(second['digest'], record['digest'])
         self.assertEqual(len(list(self.logos.root.glob('*.jpg'))), 1)
@@ -54,7 +55,7 @@ class LogoTests(unittest.TestCase):
 
     def test_invalid_images_limits_and_identity_fields_do_not_write(self):
         png = io.BytesIO()
-        Image.new('RGB', (10, 10)).save(png, format='PNG')
+        Image.new('RGBA', (10, 10), (0, 0, 0, 0)).save(png, format='PNG')
         for kind, value, data in (('title', 'TV4', jpg()), ('app_name', '', jpg()),
                                   ('app_name', 'TV4', b'not jpeg'), ('app_name', 'TV4', png.getvalue()),
                                   ('app_name', 'TV4', b'x' * (2*1024*1024 + 1)),
@@ -62,6 +63,58 @@ class LogoTests(unittest.TestCase):
             with self.subTest(kind=kind, length=len(data)), self.assertRaises(ValueError):
                 self.logos.upload(kind, value, data)
         self.assertFalse(self.logos.index.exists())
+
+    def test_png_preserves_alpha_and_previews_final_composition(self):
+        output = io.BytesIO()
+        Image.new('RGBA', (40, 20), (255, 0, 0, 128)).save(output, format='PNG')
+        record = self.logos.upload('app_name', 'SVT Play', output.getvalue())
+        image = Image.open(io.BytesIO(self.logos.image(record['id'])))
+        self.assertEqual((image.mode, image.info, image.getpixel((0, 0))),
+                         ('RGBA', {'srgb': 0}, (255, 0, 0, 128)))
+        self.assertIsNone(self.logos.match({'channel': 'SVT'}))
+        canvas = self.logos.match({'channel': 'SVT Play'})[1]
+        self.assertEqual(canvas.getpixel((0, 0)), (8, 9, 11))
+        self.assertEqual(canvas.getpixel((320, 320)), (132, 4, 5))
+        preview = Image.open(io.BytesIO(self.logos.image(record['id'], preview=True)))
+        self.assertEqual(preview.tobytes(), canvas.tobytes())
+
+    def test_legacy_logo_stays_with_original_service(self):
+        record = self.logos.upload('app_name', 'TV4', jpg())
+        legacy = {'brand:tv4': {**record, 'value': 'TV4 Play'}}
+        del legacy['brand:tv4']['extension']
+        self.logos._save(legacy)
+        self.assertIsNone(self.logos.match({'app_name': 'TV4'}))
+        self.assertIsNotNone(self.logos.match({'app_name': 'TV4 Play'}))
+        self.logos.upload('app_name', 'TV4', jpg('blue'))
+        self.assertEqual(len({item['id'] for item in self.logos.public()}), 2)
+
+    def test_private_override_precedes_shared_channel_and_shared_returns_after_removal(self):
+        directory = Path(self.root) / 'shared'
+        directory.mkdir()
+        (directory / 'tv4.jpg').write_bytes(jpg())
+        (directory / 'index.json').write_text(json.dumps([{
+            'kind': 'channel', 'value': 'TV4', 'file': 'tv4.jpg',
+            'source': 'Synthetic fixture', 'attribution': 'Test suite', 'redistribution': 'Fixture only',
+        }]), encoding='utf-8')
+        logos = ChannelLogos(self.root, directory)
+        source = {'channel': 'TV4', 'app_name': 'Local receiver'}
+        self.assertEqual(logos.match(source)[0], 'shared:tv4.jpg')
+        override = logos.upload('app_name', 'Local receiver', jpg('blue'))
+        self.assertEqual(logos.match(source)[0], override['digest'])
+        logos.remove(override['id'])
+        self.assertEqual(logos.match(source)[0], 'shared:tv4.jpg')
+        self.assertIsNone(logos.match({'app_name': 'TV4 Play'}))
+
+    def test_bundled_inventory_only_has_reviewed_visible_static_images(self):
+        listed = set(shared_logos(SHARED_DIRECTORY).values())
+        self.assertEqual(listed, set(SHARED_DIRECTORY.iterdir()) - {SHARED_DIRECTORY / 'index.json'})
+        for path in listed:
+            with self.subTest(asset=path.name), Image.open(path) as image:
+                self.assertLessEqual(path.stat().st_size, MAX_LOGO_BYTES)
+                self.assertEqual(path.suffix, '.' + FORMATS[image.format])
+                self.assertFalse(getattr(image, 'is_animated', False))
+                self.assertLessEqual(image.width * image.height, 16_000_000)
+                self.assertIsNotNone(image.convert('RGBA').getchannel('A').getbbox())
 
     def test_only_exact_brand_or_channel_identity_matches_never_title(self):
         self.logos.upload('app_name', 'TV4', jpg())
@@ -72,7 +125,7 @@ class LogoTests(unittest.TestCase):
         self.assertIsNotNone(self.logos.match({'channel': 'NEWS 7', 'app_name': 'TV4'}))
 
     def test_programme_native_priority_logo_fallback_and_recovery_without_stale_brand(self):
-        self.logos.upload('app_name', 'TV4', jpg())
+        self.logos.upload('app_name', 'TV4 Play', jpg())
         worker = self.worker()
         source = {'id': 'one', 'title': 'Programme', 'app_name': 'TV4 Play',
                   'image_candidates': [{'transport': 'home_assistant', 'url': '/native', 'provider': 'Home Assistant'}]}
@@ -137,7 +190,8 @@ class LogoApiTests(unittest.TestCase):
     def test_admin_upload_preview_remove_and_settings_preservation(self):
         before = self.store.snapshot()
         listing = json.loads(self.request('/api/channel-logos'))
-        self.assertEqual(listing['identities'][0]['label'], 'TV4 / TV4 Play')
+        self.assertEqual([item['label'] for item in listing['identities']],
+                         ['TV4', 'TV4 Play', 'SVT', 'SVT Play'])
         result = json.loads(self.request('/api/channel-logos/upload', {
             'kind': 'app_name', 'value': 'TV4', 'jpg': base64.b64encode(jpg()).decode()}))
         preview = self.request('/api/channel-logos/image?id=' + result['id'])
