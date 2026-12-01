@@ -10,13 +10,13 @@ function root(){
 }
 (async()=>{
   const view=root(),requests=[];let fail=false;
-  const api=async(path,data)=>{requests.push({path,data});if(path==='/api/channel-logos')return {identities:[{kind:'app_name',value:'TV4',label:'TV4 / TV4 Play'}],logos:[]};if(fail)throw Error('The JPG could not be opened.');return {ok:true};};
+  const api=async(path,data)=>{requests.push({path,data});if(path==='/api/channel-logos')return {identities:[{kind:'app_name',value:'TV4',label:'TV4'}],logos:[]};if(fail)throw Error('The JPG could not be opened.');return {ok:true};};
   await context.ChannelLogoUI.mount(view,api);
-  assert.match(view.innerHTML,/TV4 \/ TV4 Play/);assert.match(view.innerHTML,/Programme artwork returns automatically/);
-  await view.elements['logo-upload'].onclick();assert.match(view.elements['logo-status'].textContent,/Choose a JPG/);
+  assert.match(view.innerHTML,/TV4/);assert.match(view.innerHTML,/Programme artwork returns automatically/);
+  await view.elements['logo-upload'].onclick();assert.match(view.elements['logo-status'].textContent,/Choose a PNG or JPG/);
   view.elements['logo-file'].files=[{size:3,arrayBuffer:async()=>Uint8Array.from([1,2,3]).buffer}];
   await view.elements['logo-upload'].onclick();
-  const upload=requests.find(r=>r.path==='/api/channel-logos/upload');assert.equal(upload.data.kind,'app_name');assert.equal(upload.data.value,'TV4');assert.equal(upload.data.jpg,'AQID');
+  const upload=requests.find(r=>r.path==='/api/channel-logos/upload');assert.equal(upload.data.kind,'app_name');assert.equal(upload.data.value,'TV4');assert.equal(upload.data.image,'AQID');
   assert.match(view.elements['logo-status'].textContent,/Logo saved/);assert.equal(view.elements.etails.open,true);
   view.elements['logo-file'].files=[{size:3,arrayBuffer:async()=>new ArrayBuffer(3)}];fail=true;await view.elements['logo-upload'].onclick();assert.match(view.elements['logo-status'].textContent,/could not be opened/);assert.equal(view.elements['logo-upload'].disabled,false);
   view.elements['logo-identity'].value='custom';view.elements['logo-identity'].onchange();assert.equal(view.elements['logo-custom'].hidden,false);

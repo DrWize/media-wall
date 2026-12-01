@@ -14,6 +14,10 @@ This page tracks open work. See the [documentation index](docs/README.md) for se
 - Added tag-driven native and Docker release assets, host-side discovery and GUI scheduling, and versioned settings and logo migration with optional API credentials.
 - Local tests cover scheduling and settings round trips. Hosted private asset download, disposable native and Docker installation, and LXC 103 rollout remain open.
 
+## API keys
+
+Channel-logo automation uses a scoped bearer key created under **Home defaults → API keys**. Use loopback or an SSH tunnel, or configure a trusted HTTPS proxy over loopback with `MEDIA_WALL_API_KEYS_TLS_PROXY=1`. The proxy must overwrite `X-Forwarded-Proto` with the actual protocol.
+
 ## 1.3 roadmap
 
 These priorities started in 1.3 and continue in 1.4. An open item may already have an implementation with acceptance work remaining. Docker is the primary development and distribution path. The existing .97 test guest runs native systemd on a VM. Fresh Proxmox LXC acceptance is still open.

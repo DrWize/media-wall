@@ -9,6 +9,7 @@ import binascii
 import math
 import re
 import json
+import sqlite3
 import os
 import secrets
 import shutil
@@ -31,6 +32,7 @@ from service.providers import check_plex_signin, start_plex_signin
 from service.version import VERSION, BUILD_DATE
 from service.display_access import LaunchCodes
 from service.channel_logos import ChannelLogos
+from service.logo_api_keys import LogoAPIKeys
 from service.display_menu import SPEC, timings
 from service.settings import SessionManager, SESSION_LIFETIME, display_feature_enabled
 from service.state import LiveState
@@ -206,12 +208,15 @@ class PreviewHandler(BaseHTTPRequestHandler):
             shutil.copyfileobj(content, self.wfile, 64 * 1024)
 
     def backup_transfer_allowed(self):
+        return self.local_or_https_proxy('MEDIA_WALL_BACKUP_TLS_PROXY')
+
+    def local_or_https_proxy(self, proxy_setting):
         if not self.server.auth_required or self.client_address[0] not in ('127.0.0.1', '::1'):
             return False
         host = urlsplit('//' + self.headers.get('Host', '')).hostname
         if host in ('localhost', '127.0.0.1', '::1') and not self.headers.get('X-Forwarded-Proto'):
             return True
-        return (os.environ.get('MEDIA_WALL_BACKUP_TLS_PROXY') == '1'
+        return (os.environ.get(proxy_setting) == '1'
                 and self.headers.get('X-Forwarded-Proto') == 'https')
 
     def backup_download(self, identifier):
@@ -304,6 +309,21 @@ class PreviewHandler(BaseHTTPRequestHandler):
             self.reply_json(403, {'error': 'Invalid CSRF token'})
             return None
         return session
+
+    def require_logo_key_transport(self):
+        if self.local_or_https_proxy('MEDIA_WALL_API_KEYS_TLS_PROXY'):
+            return True
+        self.reply_json(403, {'error': 'Use loopback, an SSH tunnel, or the configured HTTPS gateway'})
+        return False
+
+    def require_logo_key(self):
+        if not self.require_logo_key_transport():
+            return False
+        token = self.headers.get('Authorization', '').partition(' ')[2]
+        if self.server.logo_api_keys.allows(token):
+            return True
+        self.reply_json(401, {'error': 'Invalid or expired API key'})
+        return False
 
     def _static(self, name, kind):
         data = Path(__file__).with_name(name).read_bytes()
@@ -591,7 +611,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 self._static(name, kind)
                 return
             session = self.session()
-            if self.server.auth_required and not session:
+            logo_request = url.path in ('/api/channel-logos', '/api/channel-logos/image')
+            if logo_request and self.headers.get('Authorization', '').startswith('Bearer '):
+                if not self.require_logo_key():
+                    return
+            elif self.server.auth_required and not session:
                 navigation = (self.headers.get('Sec-Fetch-Mode') == 'navigate'
                               or 'text/html' in self.headers.get('Accept', ''))
                 if url.path in ('/api/artwork/original', '/api/artwork') and navigation:
@@ -625,6 +649,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 name = 'setup.html' if url.path == '/setup' else url.path[1:]
                 self._static(name, 'text/html; charset=utf-8' if name.endswith('.html') else 'text/javascript; charset=utf-8' if name.endswith('.js') else 'text/css; charset=utf-8')
                 return
+            if url.path == '/api/admin/api-keys' and self.server.logo_api_keys:
+                self.reply_json(200, {'keys': self.server.logo_api_keys.listing()})
+                return
             if url.path == '/api/channel-logos':
                 known = {('app_name', 'TV4'): {'kind': 'app_name', 'value': 'TV4', 'label': 'TV4 / TV4 Play'}}
                 for snapshot in (self.server.live_state.snapshot(), self.server.onboarding_preview_state.snapshot()):
@@ -643,8 +670,10 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 self.reply(200, template, 'text/html; charset=utf-8')
                 return
             if url.path == '/api/channel-logos/image':
-                data = self.server.channel_logos.image(query.get('id', [''])[0])
-                self.reply(200, data, 'image/jpeg') if data else self.reply(404, 'Logo unavailable')
+                data = self.server.channel_logos.image(query.get('id', [''])[0],
+                                                       preview=query.get('preview') == ['1'])
+                mime = 'image/png' if data and data.startswith(b'\x89PNG\r\n\x1a\n') else 'image/jpeg'
+                self.reply(200, data, mime) if data else self.reply(404, 'Logo unavailable')
                 return
             if url.path == '/api/onboarding/artwork':
                 data = self.server.onboarding_preview_state.image(query.get('source', [''])[0])
@@ -742,6 +771,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 self._artwork(query, True)
             else:
                 self.reply(404, b'Not found')
+        except sqlite3.Error:
+            self.reply_json(503, {'error': 'API key storage is temporarily unavailable'})
         except (ValueError, KeyError):
             self.reply(400, b'Invalid request')
 
@@ -800,8 +831,13 @@ class PreviewHandler(BaseHTTPRequestHandler):
             if url.path == '/api/maintenance/backup':
                 self.backup_upload()
                 return
-            if url.path == '/api/channel-logos/upload' and not self.require_csrf():
-                return
+            logo_write = url.path in ('/api/channel-logos/upload', '/api/channel-logos/remove')
+            if logo_write:
+                if self.headers.get('Authorization', '').startswith('Bearer '):
+                    if not self.require_logo_key():
+                        return
+                elif not self.require_csrf():
+                    return
             if url.path.startswith('/api/settings/portable/') and not self.require_csrf():
                 return
             maximum = {'/api/channel-logos/upload': 3 * 1024 * 1024,
@@ -842,20 +878,29 @@ class PreviewHandler(BaseHTTPRequestHandler):
                     self.server.timing_log.append(record, origin='browser', display=display['name'])
                 self.reply_json(200, {'ok': True})
                 return
-            session = self.require_csrf()
-            if not session:
+            session = None if logo_write else self.require_csrf()
+            if not logo_write and not session:
+                return
+            if self.server.logo_api_keys and url.path == '/api/admin/api-keys/create':
+                if self.require_logo_key_transport():
+                    self.reply_json(201, self.server.logo_api_keys.create(
+                        data.get('name'), data.get('expires_in_days')))
+                return
+            if self.server.logo_api_keys and url.path == '/api/admin/api-keys/revoke':
+                self.server.logo_api_keys.revoke(data.get('id'))
+                self.reply_json(200, {'ok': True})
                 return
             if url.path == '/api/maintenance':
                 self.reply_json(202, maintenance.submit(data))
                 return
             if url.path == '/api/channel-logos/upload':
                 try:
-                    encoded = data.get('jpg', '')
+                    encoded = data.get('image', data.get('jpg', ''))
                     if not isinstance(encoded, str):
                         raise ValueError
                     image = base64.b64decode(encoded, validate=True)
                 except (ValueError, binascii.Error):
-                    raise ValueError('Choose a valid JPG image') from None
+                    raise ValueError('Choose a valid PNG or JPG image') from None
                 record = self.server.channel_logos.upload(data.get('kind'), data.get('value'), image)
                 self.reply_json(200, {'id': record['id'], 'ok': True})
                 return
@@ -1072,6 +1117,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 self.reply(404, b'Not found')
         except ValueError as error:
             self.reply_json(400, {'error': str(error)})
+        except sqlite3.Error:
+            self.reply_json(503, {'error': 'API key storage is temporarily unavailable'})
         except (requests.RequestException, OSError, RuntimeError) as error:
             self.reply_json(502, {'error': redacted_error(error)})
 
@@ -1148,6 +1195,7 @@ def start_preview(port=8080, host='0.0.0.0', displays=(), settings=None, live_st
         server.server_close = close_with_log
     server.settings = settings
     server.channel_logos = ChannelLogos(settings.root if settings else Path(__file__).parent.parent / '.local/preview')
+    server.logo_api_keys = LogoAPIKeys(settings.root) if settings else None
     server.auth_required = settings is not None
     server.sessions = SessionManager(data_root=settings.root if settings else None,
                                      admin=(lambda: settings.snapshot().get('admin')) if settings else None)
