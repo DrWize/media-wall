@@ -187,6 +187,34 @@ class LogoApiTests(unittest.TestCase):
                              data=json.dumps(payload).encode() if payload is not None else None)) as response:
             return response.read()
 
+    def test_ssh_metadata_and_logo_key_transport(self):
+        host_path = self.store.root / 'ssh-host'
+        listing = '/api/admin/api-keys'
+        create = listing + '/create'
+        payload = {'name': 'Fixture logo key', 'expires_in_days': 360}
+        with patch('service.web.SSH_HOST_PATH', host_path):
+            self.assertIsNone(json.loads(self.request(listing))['ssh_host'])
+            host_path.write_text('media-wall.local\n', encoding='ascii')
+            self.assertEqual(json.loads(self.request(listing))['ssh_host'], 'media-wall.local')
+            host_path.write_text('-invalid\n', encoding='ascii')
+            self.assertIsNone(json.loads(self.request(listing))['ssh_host'])
+            with self.assertRaises(HTTPError) as error:
+                self.request(listing, cookie=False)
+            self.assertEqual(error.exception.code, 401)
+
+        request = Request(self.url + create, headers={
+            'Host': 'media-wall.local', 'Cookie': 'esp32_session=' + self.token,
+            'X-CSRF-Token': self.csrf, 'Content-Type': 'application/json',
+        }, data=json.dumps(payload).encode())
+        with self.assertRaises(HTTPError) as error:
+            urlopen(request)
+        self.assertEqual(error.exception.code, 403)
+
+        key = json.loads(self.request(create, payload))
+        self.assertEqual(len(json.loads(self.request(listing))['keys']), 1)
+        self.request(listing + '/revoke', {'id': key['id']})
+        self.assertEqual(json.loads(self.request(listing))['keys'], [])
+
     def test_admin_upload_preview_remove_and_settings_preservation(self):
         before = self.store.snapshot()
         listing = json.loads(self.request('/api/channel-logos'))

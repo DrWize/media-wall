@@ -41,6 +41,8 @@ from service.playback_probe import PlaybackProbe
 from service import maintenance, settings_transfer
 
 
+SSH_HOST_PATH = Path('/etc/media-wall/ssh-host')
+
 SOURCES = [
     {'id': 'music', 'label': 'Sonos · simulated', 'title': 'Kvällsljus',
      'subtitle': 'Studio North · Northern Skies', 'artist': 'Studio North',
@@ -650,7 +652,13 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 self._static(name, 'text/html; charset=utf-8' if name.endswith('.html') else 'text/javascript; charset=utf-8' if name.endswith('.js') else 'text/css; charset=utf-8')
                 return
             if url.path == '/api/admin/api-keys' and self.server.logo_api_keys:
-                self.reply_json(200, {'keys': self.server.logo_api_keys.listing()})
+                try:
+                    ssh_host = SSH_HOST_PATH.read_text(encoding='ascii').strip()
+                except (OSError, UnicodeError):
+                    ssh_host = ''
+                if not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?', ssh_host):
+                    ssh_host = None
+                self.reply_json(200, {'keys': self.server.logo_api_keys.listing(), 'ssh_host': ssh_host})
                 return
             if url.path == '/api/channel-logos':
                 known = {('app_name', name): {'kind': 'app_name', 'value': name, 'label': name}

@@ -42,6 +42,18 @@ sudo journalctl -u media-wall -n 40 --no-pager
 
 Open http://<new-vm-address>:8080/login, choose your administrator username/password, then use Base setup â†’ Connections â†’ Homes & rooms â†’ Displays. Preview mode leaves background HA/MQTT workers stopped; live draft previews read selected providers on request.
 
+## Provision SSH access on a fresh LXC
+
+After the native installer creates the Media Wall service account, open the LXC console in Proxmox. To enable the optional tunnel, place your OpenSSH public key file in the guest and run these commands in the **LXC shell**. Use the LXC's LAN hostname or IPv4 address in the last argument.
+
+```sh
+sudo apt-get install openssh-server
+sudo bash deploy/native/setup-lxc-ssh.sh /path/to/operator.pub media-wall.local
+sudo systemctl enable --now ssh.service
+```
+
+The provisioner can also be run from the source bundle on an existing LXC and can replace the public key for the dedicated `mediawall-admin` account. The account permits forwarding to Media Wall on port 8080. Open **Home defaults → API keys → SSH access** for the tunnel command. Sign in through the tunnel with your existing Media Wall credentials. Manage the SSH service from the Proxmox console.
+
 ## Configure and activate
 
 Configure this installation's own HA connection and players through the wizard; begin with a Browser/tablet display. The fresh template contains no placeholder devices. MQTT is only needed for ESP32; never import the old household's settings by default.

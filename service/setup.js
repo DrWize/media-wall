@@ -29,12 +29,29 @@ function mountApiKeys(container){
     <label>Expires in days (optional)<input name="days" type="number" min="1" max="365"></label>
     <button type="submit">Create key</button></form>
     <div hidden><p>Copy this key now. It is shown once.</p><input aria-label="New API key" readonly></div>
-    <p role="status"></p><ul></ul>`;
+    <p role="status"></p><ul></ul>
+    <section aria-label="SSH access">
+      <h3>SSH access</h3>
+      <p>Use an SSH tunnel or the configured HTTPS gateway to create a key.</p>
+      <p data-ssh-unconfigured>To set up an SSH tunnel, provision the tunnel account from the Proxmox console.</p>
+      <div data-ssh-configured hidden>
+        <label>Tunnel command<input aria-label="SSH tunnel command" readonly></label>
+        <button type="button" data-copy-ssh>Copy command</button>
+        <p>Run the command in PowerShell, then <a href="http://127.0.0.1:18080/login?next=%2Fsetup%3Ftab%3Dbase%23api-keys">open Media Wall through the tunnel</a> and sign in with your Media Wall credentials.</p>
+        <p data-copy-status role="status"></p>
+      </div>
+    </section>`;
   container.append(panel);
   const form=panel.querySelector('form'), result=panel.querySelector('div');
   const status=panel.querySelector('[role=status]'), list=panel.querySelector('ul');
   async function refresh(){
-    const {keys}=await api('/api/admin/api-keys');
+    const {keys,ssh_host:host}=await api('/api/admin/api-keys');
+    const ssh=panel.querySelector('[data-ssh-configured]');
+    ssh.hidden=!host;
+    panel.querySelector('[data-ssh-unconfigured]').hidden=Boolean(host);
+    ssh.querySelector('input').value=host
+      ? 'ssh -N -L 127.0.0.1:18080:127.0.0.1:8080 mediawall-admin@'+host
+      : '';
     list.replaceChildren(...keys.map(key=>{
       const row=document.createElement('li'), revoke=document.createElement('button');
       const expiry=key.expires_at===null?'No expiry':new Date(key.expires_at*1000).toLocaleString();
@@ -59,7 +76,20 @@ function mountApiKeys(container){
     catch(error){status.textContent=error.message;}
     finally{form.querySelector('button').disabled=false;}
   }
+  panel.querySelector('[data-copy-ssh]').onclick=async()=>{
+    const command=panel.querySelector('[data-ssh-configured] input');
+    const feedback=panel.querySelector('[data-copy-status]');
+    command.select();
+    try{
+      if(navigator.clipboard)await navigator.clipboard.writeText(command.value);
+      else if(!document.execCommand('copy'))throw Error('Clipboard unavailable');
+      feedback.textContent='Command copied.';
+    }catch{
+      feedback.textContent='Command selected. Press Ctrl+C to copy it.';
+    }
+  };
   panel.addEventListener('toggle',()=>{if(panel.open)update(async()=>{});});
+  if(location.hash==='#api-keys')panel.open=true;
   form.onsubmit=event=>{
     event.preventDefault();
     update(async()=>{
