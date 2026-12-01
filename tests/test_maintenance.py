@@ -117,6 +117,32 @@ class MaintenanceTests(unittest.TestCase):
         self.worker.consume()
         self.worker.execute.assert_called_once()
 
+    def test_github_token_transfer_verifies_before_replacing_the_private_file(self):
+        token_path = self.root / 'github-token'
+        self.worker.github = {'repository': 'fixture/project', 'token_file': str(token_path)}
+        github = Mock()
+        send = Mock()
+
+        def transfer(token):
+            request = json.dumps({'action': 'github-token', 'token': token}).encode() + b'\n'
+            self.worker.transfer(io.BytesIO(request), io.BytesIO(), send)
+
+        initial = 'github_pat_' + 'a' * 40
+        rejected = 'github_pat_' + 'b' * 40
+        with patch.object(host, 'load_github', return_value=github):
+            transfer(initial)
+            github.get.assert_called_once_with('https://api.github.com/repos/fixture/project/releases/latest',
+                                              initial, 'application/vnd.github+json', 1024 * 1024)
+            self.assertEqual(token_path.read_text(encoding='ascii').strip(), initial)
+            if os.name != 'nt':
+                self.assertEqual(token_path.stat().st_mode & 0o777, 0o600)
+            send.assert_called_once_with({'ok': True})
+            github.get.side_effect = OSError(rejected)
+            with self.assertRaises(ValueError) as error:
+                transfer(rejected)
+            self.assertNotIn(rejected, str(error.exception))
+            self.assertEqual(token_path.read_text(encoding='ascii').strip(), initial)
+
     def test_github_schedule_persists_and_manual_checks_keep_next_run(self):
         self.worker.github = {'repository': 'fixture/project'}
         self.worker.publish()

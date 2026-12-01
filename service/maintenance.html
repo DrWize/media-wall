@@ -8,7 +8,16 @@
 <section id="github-updates" hidden><h2>GitHub release checks</h2>
 <label for="github-interval">Check frequency</label><select id="github-interval"><option value="daily">Daily</option><option value="weekly">Weekly</option></select>
 <button id="github-save">Save frequency</button><button id="github-check">Check for updates</button>
-<p id="github-status" role="status" aria-live="polite"></p></section>
+<p id="github-status" role="status" aria-live="polite"></p>
+<div id="github-token-settings" hidden>
+<p id="github-token-transport" hidden>Open this page through the SSH tunnel or configured HTTPS gateway to add a token.</p>
+<form id="github-token-form" hidden>
+<label for="github-token">Fine-grained GitHub token</label>
+<input id="github-token" type="password" maxlength="501" autocomplete="off" required>
+<button type="submit">Save GitHub token</button>
+</form>
+<p id="github-token-feedback" role="status"></p>
+</div></section>
 <section><h2>Prepared update</h2><label for="release">Verified release</label><select id="release"></select><p>Your current installation is backed up first. If the update fails, Media Wall attempts to restore it automatically.</p><button id="update" disabled>Install update</button></section>
 <section><h2>Windows viewer</h2>
 <p id="viewer-version">Checking installer availability…</p>

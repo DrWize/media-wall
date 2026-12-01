@@ -46,6 +46,9 @@
       el('installed').textContent = current.installed || 'Unavailable';
       const github = current.github_updates;
       el('github-updates').hidden = !github;
+      el('github-token-settings').hidden = !current.github_token_write;
+      el('github-token-transport').hidden = current.backup_transfer_allowed;
+      el('github-token-form').hidden = !current.backup_transfer_allowed;
       const viewerVersions = current.viewer_versions || [];
       el('viewer-selection').hidden = el('viewer-version-label').hidden = !viewerVersions.length;
       options('viewer-selection', viewerVersions.map(version => ({
@@ -187,6 +190,31 @@
       el('portable-apply').hidden = true; portableResult.textContent = portableConnectionsOnly ? 'API connections imported.' : 'Settings imported.';
     } catch (error) { portableResult.textContent = error.message; }
     finally { el('portable-apply').disabled = false; }
+  };
+  el('github-token-form').onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const input = el('github-token');
+    const button = form.querySelector('button');
+    const feedback = el('github-token-feedback');
+    const token = input.value.trim();
+    input.value = '';
+    button.disabled = true;
+    feedback.textContent = 'Verifying token with GitHub…';
+    try {
+      const response = await fetch('/api/maintenance/github-token', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
+        body: JSON.stringify({token})
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'The token could not be saved.');
+      feedback.textContent = 'GitHub token verified and saved.';
+    } catch (error) {
+      feedback.textContent = error.message || 'The token could not be saved.';
+    } finally {
+      button.disabled = false;
+    }
   };
   el('release').onchange=buttons; el('restore-selection').onchange=buttons;
   refresh(); setInterval(refresh,3000);

@@ -711,9 +711,10 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 except RuntimeError as error:
                     self.reply_json(502, {'error': str(error)})
                 return
-            if url.path in ('/', '/preview.js', '/preview.css'):
+            if url.path in ('/', '/preview.js', '/preview-update.js', '/preview.css'):
                 name, kind = {'/': ('preview.html', 'text/html; charset=utf-8'),
                               '/preview.js': ('preview.js', 'text/javascript; charset=utf-8'),
+                              '/preview-update.js': ('preview-update.js', 'text/javascript; charset=utf-8'),
                               '/preview.css': ('preview.css', 'text/css; charset=utf-8')}[url.path]
                 self._static(name, kind)
             elif url.path in ('/admin', '/settings.js', '/tmdb-logo.svg', '/timing-admin.js'):
@@ -848,6 +849,29 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 elif not self.require_csrf():
                     return
             if url.path.startswith('/api/settings/portable/') and not self.require_csrf():
+                return
+            if url.path == '/api/maintenance/github-token':
+                if not self.require_csrf():
+                    return
+                if not self.backup_transfer_allowed():
+                    self.reply_json(403, {'error': 'Open maintenance through an SSH tunnel or the configured HTTPS gateway.'})
+                    return
+                status = maintenance.status()
+                if not status['available'] or not status.get('github_token_write'):
+                    self.reply_json(503, {'error': 'GitHub token entry is unavailable on this host.'})
+                    return
+                data = self.body_json(2048)
+                token = data.get('token')
+                if not isinstance(token, str) or not re.fullmatch(r'github_pat_[A-Za-z0-9_]{20,490}', token):
+                    raise ValueError('Enter a fine-grained GitHub personal access token.')
+                try:
+                    with maintenance.transfer_socket() as connection, connection.makefile('rb') as stream:
+                        connection.sendall(json.dumps({'action': 'github-token', 'token': token}).encode() + b'\n')
+                        maintenance.transfer_reply(stream)
+                except OSError:
+                    self.reply_json(503, {'error': 'The maintenance worker could not save the GitHub token.'})
+                    return
+                self.reply_json(200, {'ok': True})
                 return
             maximum = {'/api/channel-logos/upload': 3 * 1024 * 1024,
                        '/api/settings/portable/import': settings_transfer.MAX_BYTES}

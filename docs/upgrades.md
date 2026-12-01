@@ -20,6 +20,8 @@ Configure the **host maintenance worker** by adding this section to its private 
 
 Set `installed_version` to the version currently running on the server if the installed release name has no version. Later GitHub installs use their registered tag. Keep the token file readable only by the worker account (mode `0600` on Linux) and outside the app and backup directories. Grant the token read access to repository contents. Restart the maintenance worker to load its configuration.
 
+Once the worker has a repository and token-file path configured, open **Updates & recovery → GitHub release checks** through an SSH tunnel or the configured HTTPS gateway. Paste a fine-grained token into **Fine-grained GitHub token** and select **Save GitHub token**. The worker verifies access to the configured repository before replacing the credential. Existing workers need the matching release scripts refreshed as described below before this form appears. The homepage **Check GitHub for updates** button triggers the same release check.
+
 In **Backups & updates**, choose **Daily** or **Weekly** and save. Weekly is the default. **Check for updates** runs without changing the saved schedule. On a native server, a check stages a verified release and leaves activation to **Install update**.
 
 ## Windows viewer releases

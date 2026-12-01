@@ -4,7 +4,7 @@
 
 Media Wall shows what is playing on Home Assistant devices. It supports browsers and tablets, with optional Windows and ESP32 viewers. The engine runs separately from Home Assistant and keeps provider credentials and artwork matching on the server.
 
-**Source version 1.4.7.** The admin footer displays the release build timestamp in Stockholm time.
+**Source version 1.4.8.** The admin footer displays the release build timestamp in Stockholm time.
 
 ## Quick start
 

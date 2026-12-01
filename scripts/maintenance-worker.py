@@ -19,6 +19,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import threading
 import time
 import traceback
@@ -251,7 +252,7 @@ class Worker:
                 'available': True, 'heartbeat': time.time(), 'installed': self.release_label(self.installed),
                 'releases': self.catalog, 'backups': self.backup_catalog,
                 'received': [p.name.removeprefix('receipt-') for p in self.state.glob('receipt-*')],
-                'operation': self.operation, 'github_updates': ({**self.check_status} if self.github else None),
+                'operation': self.operation, 'github_token_write': bool(self.github), 'github_updates': ({**self.check_status} if self.github else None),
                 'backup_transfer': not self.lc and (self.exchange / 'backup.sock').is_socket(),
             }
             try:
@@ -324,9 +325,37 @@ class Worker:
                     record.setdefault('source', socket.gethostname())
                     write_json(path, record)
 
+    def save_github_token(self, token):
+        if not self.github:
+            raise ValueError('GitHub release checks are not configured on this host.')
+        if not isinstance(token, str) or not re.fullmatch(r'github_pat_[A-Za-z0-9_]{20,490}', token):
+            raise ValueError('Enter a fine-grained GitHub personal access token.')
+        repository = self.github['repository']
+        if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
+            raise ValueError('The host GitHub repository configuration is invalid.')
+        endpoint = f'https://api.github.com/repos/{repository}/releases/latest'
+        try:
+            load_github().get(endpoint, token, 'application/vnd.github+json', 1024 * 1024)
+        except (OSError, ValueError):
+            raise ValueError('GitHub did not accept the token for the configured release repository.') from None
+
+        path = Path(self.github['token_file'])
+        with tempfile.NamedTemporaryFile(mode='w', encoding='ascii', dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            try:
+                stream.write(token + '\n')
+                stream.close()
+                temporary.replace(path)
+            finally:
+                temporary.unlink(missing_ok=True)
+
     def transfer(self, stream, output_stream, send):
         request = json.loads(stream.readline(4096))
         action = request.get('action')
+        if action == 'github-token':
+            self.save_github_token(request.get('token'))
+            send({'ok': True})
+            return
         if action == 'download':
             identifier = request['id']
             if not IDENTIFIER.fullmatch(identifier):
