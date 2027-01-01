@@ -1,3 +1,25 @@
+## Media Wall 1.4.9
+
+The integrated checkout based on GitHub v1.4.8 ran 356 Python tests with nine skips and passed 19 JavaScript suites, lint, Compose validation and the isolated Docker health check. The earlier local checks below used the development checkout.
+
+## Local pre-push checks
+
+The isolated Windows checkout ran 351 Python tests with nine skips and 19 JavaScript suites. The Linux Docker update suite passed all 32 tests, covering the seven Windows skips. Two optional external HA card reference tests were omitted.
+
+Fresh loopback Compose setup accepted a synthetic admin. A test process inside the container imported a browser display and two synthetic Sonos players. One returned 404. The authenticated artwork endpoint served the other player's 320 by 240 image before and after container recreation with a fresh poll. Browser rendering and hardware acceptance remain open.
+
+Display-only requests redirected to login or rejected history, API key listing, logo removal and settings backup. A revoked logo key failed on its next request. The shared logo inventory was empty. Review historical LAN references and inherited asset rights before public distribution.
+
+The locked dependency audit flagged [Pillow 13.0.0](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). PyPI listed no fix. A source search found no direct use of the affected ImageMath operations. The audit remains enabled.
+
+# 1.3 roadmap implementation and checks - 2026-11-23
+
+- Created a fixture tag in a separate local clone and prepared bundles from that tag and a detached `main` commit. Both checksum/manifest checks passed through `update-lxc.ps1 -ValidateOnly`. The production release and read-only private GitHub download require hosted acceptance.
+- Simulated native systemd in a disposable, network-disabled Docker container. All nine scenarios passed, including successful activation, stopped data backup, matching-data rollback and failed-update recovery. Fresh installation and reboot on a named LXC remain open.
+- Ran the shared source-check entry point. Ruff, ESLint, ShellCheck, both Compose configurations, 345 Python tests (nine skips), all 19 JavaScript suites, source path and credential-pattern checks, Docker build and network-disabled startup passed. After updating Pillow and certifi, the locked dependency audit reported no known vulnerabilities. The hosted workflow is ready for its first run.
+- Headless Chromium against an isolated authenticated fixture verified separate TV4/TV4 Play/SVT/SVT Play choices, PNG upload, the 640-pixel rendered preview and removal. Backend fixtures cover transparency, metadata, old JPGs, exact matching and private override precedence over bundled logos. The bundled inventory is empty pending asset review.
+- Recently played fixtures covered disabled collection, administrator and CSRF boundaries, movie/episode/track entries, repeated observations, source changes, reconnect/restart within the resume window, artwork and missing-artwork states, retention and clear. Chromium at 390 and 1280 pixels checked the grid, loaded artwork, fallback labels, collection toggle, clear and reload with synthetic data.
+
 # Windows native updater hardening - 2026-11-21
 
 - Native backup transfer fixture passed a byte-identical download and re-import after removal of the archive and checksum. It rejected truncated and changed uploads and verified the reconstructed archive through the existing restore validator. HTTP tests covered admin authentication, upload CSRF, rejection of untrusted forwarded protocol, and streaming request and response bodies. Linux Docker was unavailable. Live rollout was blocked by the guest storage preflight, with 1.49 GB free and at least 2.11 GB required before counting the candidate bundle. No live restore was attempted.

@@ -46,11 +46,13 @@ Autosave retains drafts. After setup, Save changes in Base setup, Connections or
 
 After media success, offer Weather/Plants or Open dashboard. Weather chooses an existing HA weather entity and place label, with independent forecast and display-clock timezones. City search/Open-Meteo remains future work. Plants enables the existing shared plant overview; per-display plant subsets remain future work. No fake plants/weather are shown when HA entities are missing.
 
+## Channel and app logos
+
+Open **Connections → Channel and app logos**. TV4, TV4 Play, SVT and SVT Play have separate slots. You can also choose an observed app or channel, or enter its exact name. A legacy TV4/TV4 Play upload stays with the service name saved in that upload. Upload a static transparent PNG or JPG up to 2 MB and 16 megapixels. A longest side of 512–1024 pixels is recommended. Saved logos show a preview using the same dark background and margins as the displayed artwork.
+
+The engine tries programme/provider/native artwork, then private overrides, then matching bundled logos, then playback information. Uploaded images stay private and are included in full data backups. Save and remove apply only to logos. See the [shared-logo review process](shared-logos.md).
+
 ## Interfaces
-
-Optional channel/app logos live in Connections. TV4 / TV4 Play is available immediately; the user chooses one JPG and saves it without renaming or editing URLs. Other observed app/channel identities are offered, with a custom exact name fallback. Uploads are server-validated JPGs (2 MB / 16 megapixel limits), stripped of metadata and stored privately outside source. They apply across displays. The engine attempts configured programme/provider/native artwork first, then a matching logo, then playback information. Exact app/channel identity controls the match; programme titles, player labels and substrings do not. TV4 and TV4 Play app-name aliases and an explicit TV4 channel share one slot. A service-only TV4 title is not a TMDB programme query.
-
-Logo management has its own authenticated/CSRF-protected save/remove operations; it does not apply unrelated settings drafts. Native backups include logo files/index; the settings-only JSON export does not include uploaded image files.
 
 - GET /api/auth/status includes onboarding_required; POST /api/auth/setup accepts username/password.
 - GET/POST /api/onboarding reads/saves progress and the active tab; navigate, apply and edit_display actions reuse authenticated sessions and CSRF protection.

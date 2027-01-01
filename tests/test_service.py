@@ -14,6 +14,30 @@ service = importlib.util.module_from_spec(spec); spec.loader.exec_module(service
 
 
 class ServiceTests(unittest.TestCase):
+    def test_removed_sonos_does_not_discard_other_room_artwork(self):
+        obj = service.DisplayService.__new__(service.DisplayService)
+        obj.live_state = LiveState()
+        obj.panels = []
+        obj.ha = {'url': 'http://ha.test'}
+        obj.token = 'fixture'
+        obj.session = Mock()
+        obj.pause_started = {}
+        obj.artwork_image_cache = {}
+        obj.artwork_failures = {}
+        obj.config = {'media': {'sources': [
+            {'id': room, 'music': {'entity': 'media_player.' + room, 'kind': 'sonos'}}
+            for room in ('missing', 'working')]}}
+        missing = service.requests.Response()
+        missing.status_code = 404
+        playing = Mock()
+        playing.json.return_value = {'state': 'playing', 'attributes': {
+            'media_title': 'Fixture', 'media_artist': 'Artist', 'entity_picture': '/cover.jpg'}}
+        obj.session.get.side_effect = [missing, playing]
+        obj.fetch_image = Mock(return_value=Image.new('RGB', (8, 8), 'red'))
+        active = obj.poll_sources()
+        self.assertEqual([item['id'] for item in active], ['working'])
+        self.assertEqual(active[0]['_artwork_image'].getpixel((0, 0)), (255, 0, 0))
+
     def test_sonos_music_cover_and_tv_exclusion(self):
         obj = service.DisplayService.__new__(service.DisplayService)
         obj.live_state = LiveState(); obj.panels = []

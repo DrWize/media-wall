@@ -56,7 +56,26 @@ const clicked=[];const extras=require('../service/screen-extras.js');let activeE
  const run=code=>vm.runInContext(code,ctx),json=code=>JSON.parse(run('JSON.stringify('+code+')'));
  assert.equal(elements['save-status'].textContent,undefined,'Initial load must not fail');
  assert.equal(elements['display-cards'].children.length,1);
- assert.equal(elements['download-launcher'].hidden,true);assert.match(elements['desktop-installer-status'].textContent,/unavailable/);
+ const githubUrl='https://github.com/DrWize/media-wall/releases';
+ function checkDownloads(local){
+  const help=elements['desktop-downloads'].children;
+  const [panel,web]=elements['display-cards'].children;
+  const actions=card=>card.children.find(child=>child.className==='screen-actions');
+  assert.equal(actions(panel).children.length,1);
+  const lists=[help];
+  if(web)lists.push(actions(web).children[1].children);
+  for(const links of lists){
+   assert.equal(links.length,local?2:1);
+   if(local)assert.equal(links[0].href,'/downloads/MediaWallDisplay-Setup.exe');
+   const github=links.at(-1);
+   assert.equal(github.href,githubUrl);
+   assert.equal(github.target,'_blank');
+   assert.equal(github.rel,'noopener noreferrer');
+   assert.equal(github.textContent,'Choose a Windows installer on GitHub');
+   assert.equal(links[0].className,'button-link');
+  }
+ }
+ checkDownloads(false);assert.match(elements['desktop-installer-status'].textContent,/unavailable/);
  assert.equal(elements['watercan-duration'].value,30);assert.equal(elements['weather-duration'].value,30);
  initial.service={watercan_display_seconds:12,weather_display_seconds:47};await run('load()');
  assert.equal(elements['watercan-duration'].value,12);assert.equal(elements['weather-duration'].value,47);
@@ -95,6 +114,7 @@ const clicked=[];const extras=require('../service/screen-extras.js');let activeE
  tabAvailable=true;await run('openBrowser(displays[1])');await run('openBrowser(displays[1])');assert.equal(opened.filter(x=>x[0]==='about:blank').length,3);assert.equal(opened.at(-1)[1],'http://test/wall/pair/new-screen/fixture');
  await run('copyDisplay(displays[1])');assert.equal(copied.at(-1),'http://test/wall/pair/new-screen/fixture');
  mode='failure';await run('openBrowser(displays[1])');assert.deepEqual(opened.at(-1),['close']);assert.equal(elements['screen-status'].textContent,'Link unavailable');mode='success';
+ checkDownloads(false);
  await run('openDesktop(displays[1])');assert.equal(elements['desktop-setup'].hidden,false);assert.equal(writes.some(x=>x.path.endsWith('/launch')),false);
  await elements['launcher-installed'].onclick();assert.match(clicked.at(-1),/^mediawall:\/\/launch\?/);assert.match(clicked.at(-1),/display=new-screen/);
  assert.equal(writes.filter(x=>x.path==='/api/settings'||x.path==='/api/displays'||x.path.endsWith('/update')).length,count);
@@ -120,6 +140,6 @@ const clicked=[];const extras=require('../service/screen-extras.js');let activeE
  const downloadCount=clicked.length;elements['backup-password'].value='wrong';mode='failure';await elements['backup-form'].onsubmit({preventDefault(){}});
  assert.equal(clicked.length,downloadCount);assert.match(elements['backup-status'].textContent,/password is incorrect/);assert.equal(elements['backup-password'].value,'');assert.equal(elements['download-settings-backup'].disabled,false);mode='success';
  await run('removeScreen(displays[1])');const deletes=writes.filter(x=>x.path.endsWith('/delete')).length;await run('removeScreen(displays[0])');assert.equal(writes.filter(x=>x.path.endsWith('/delete')).length,deletes);assert.equal(elements['screen-status'].textContent,'Keep at least one screen.');
- mode='success';installerAvailable=true;await run('load()');assert.equal(elements['download-launcher'].hidden,false);assert.match(elements['desktop-installer-status'].textContent,/available/);
+ mode='success';installerAvailable=true;await run('load()');checkDownloads(true);assert.match(elements['desktop-installer-status'].textContent,/available/);
  console.log('Settings UI checks passed: screen cards, draft/save isolation, validation, browser/native launches, connections and secret replacement');
 })().catch(error=>{console.error(error);process.exitCode=1;});

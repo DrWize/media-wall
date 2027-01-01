@@ -13,6 +13,7 @@ import sqlite3
 import os
 import secrets
 import shutil
+import sqlite3
 import threading
 import time
 from html import escape
@@ -38,6 +39,7 @@ from service.settings import SessionManager, SESSION_LIFETIME, display_feature_e
 from service.state import LiveState
 from service.onboarding import progress, public_progress, save_progress, discover, merge_discovery, preview_media, required as onboarding_required
 from service.playback_probe import PlaybackProbe
+from service.playback_history import PlaybackHistory
 from service import maintenance, settings_transfer
 
 
@@ -333,7 +335,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
             settings = self.server.settings.snapshot() if self.server.settings else None
             needs_setup = settings is not None and onboarding_required(settings)
             section = {
-                'preview.html': 'preview', 'setup.html': 'manage',
+                'preview.html': 'preview', 'setup.html': 'manage', 'recently-played.html': 'preview',
                 'maintenance.html': 'maintenance', 'settings.html': 'maintenance',
             }[name]
             query = parse_qs(urlsplit(self.path).query)
@@ -359,8 +361,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
                     ('displays', '/setup?tab=displays', 'Displays'),
                 )
             elif section == 'preview':
-                active = 'simulation' if simulation else 'live'
-                destinations = (('live', '/', 'Live preview'), ('simulation', '/?mode=simulation', 'Simulation'))
+                active = 'history' if name == 'recently-played.html' else 'simulation' if simulation else 'live'
+                destinations = (('live', '/', 'Live preview'), ('simulation', '/?mode=simulation', 'Simulation'),
+                                ('history', '/recently-played', 'Recently played'))
                 data = data.replace(b'{{SIMULATION_SELECTED}}', b' selected' if simulation else b'')
             else:
                 active = name
@@ -629,6 +632,28 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 return
             if url.path == '/site-nav.css':
                 self._static('site-nav.css', 'text/css; charset=utf-8')
+                return
+            if self.server.history and url.path == '/api/playback-history':
+                try:
+                    entry_id = parse_qs(url.query).get('image', [''])[0]
+                    if entry_id:
+                        image = self.server.history.image(entry_id)
+                        self.reply(200, image, 'image/jpeg') if image else self.reply(404, 'Artwork unavailable')
+                    else:
+                        self.reply_json(200, self.server.history.listing())
+                except (OSError, sqlite3.Error):
+                    self.reply_json(503, {'error': 'Recently played is temporarily unavailable'})
+                return
+            if self.server.history and url.path in ('/recently-played', '/recently-played.js', '/recently-played.css'):
+                name, mime = {
+                    '/recently-played': ('recently-played.html', 'text/html; charset=utf-8'),
+                    '/recently-played.js': ('recently-played.js', 'text/javascript; charset=utf-8'),
+                    '/recently-played.css': ('recently-played.css', 'text/css; charset=utf-8'),
+                }[url.path]
+                if url.path == '/recently-played' and onboarding_required(self.server.settings.snapshot()):
+                    self.redirect('/setup')
+                else:
+                    self._static(name, mime)
                 return
             if url.path == '/api/maintenance':
                 status = maintenance.status()
@@ -922,6 +947,18 @@ class PreviewHandler(BaseHTTPRequestHandler):
             if self.server.logo_api_keys and url.path == '/api/admin/api-keys/revoke':
                 self.server.logo_api_keys.revoke(data.get('id'))
                 self.reply_json(200, {'ok': True})
+                return
+            if self.server.history and url.path == '/api/playback-history':
+                try:
+                    if data.get('action') == 'clear':
+                        self.server.history.clear()
+                    elif data.get('action') == 'configure' and isinstance(data.get('enabled'), bool):
+                        self.server.history.configure(data['enabled'])
+                    else:
+                        raise ValueError('Choose whether to collect history or clear existing entries')
+                    self.reply_json(200, self.server.history.listing())
+                except (OSError, sqlite3.Error):
+                    self.reply_json(503, {'error': 'Recently played is temporarily unavailable'})
                 return
             if url.path == '/api/maintenance':
                 self.reply_json(202, maintenance.submit(data))
@@ -1233,6 +1270,7 @@ def start_preview(port=8080, host='0.0.0.0', displays=(), settings=None, live_st
     server.sessions = SessionManager(data_root=settings.root if settings else None,
                                      admin=(lambda: settings.snapshot().get('admin')) if settings else None)
     server.live_state = live_state or LiveState()
+    server.history = (getattr(server.live_state, 'history', None) or PlaybackHistory(settings.root)) if settings else None
     server.onboarding_preview_state = LiveState()
     server.onboarding_preview_lock = threading.Lock()
     server.playback_probe = PlaybackProbe()

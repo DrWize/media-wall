@@ -21,7 +21,7 @@ umask 077
 paths=(etc/media-wall var/lib/media-wall opt/media-wall/current opt/media-wall/releases opt/media-wall/python opt/media-wall/tools etc/systemd/system/media-wall.service etc/systemd/system/media-wall.service.d)
 [[ ! -f /opt/media-wall/previous-release ]] || paths+=(opt/media-wall/previous-release)
 for unit in media-wall-update-review.service media-wall-update-review.timer; do
-  [[ ! -f /etc/systemd/system/$unit ]] || paths+=(etc/systemd/system/$unit)
+  [[ ! -f /etc/systemd/system/$unit ]] || paths+=("etc/systemd/system/$unit")
 done
 for policy in etc/apt/apt.conf.d/52media-wall-security etc/systemd/journald.conf.d/media-wall.conf; do
   [[ ! -f /$policy ]] || paths+=("$policy")

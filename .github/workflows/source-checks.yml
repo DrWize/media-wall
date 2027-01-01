@@ -1,0 +1,30 @@
+name: Source checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install check tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          python -m pip install --require-hashes -r requirements-native.lock
+          python -m pip install ruff==0.17.6 pip-audit==2.10.1
+          npm install --prefix .local/check-tools --no-audit --no-fund eslint@10.15.0
+      - name: Check source and run isolated fixtures
+        run: python scripts/check-source.py

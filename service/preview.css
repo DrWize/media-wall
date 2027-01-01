@@ -43,3 +43,6 @@
 #screen:fullscreen{width:100vw!important;height:100dvh!important;margin:0}
 #screen:fullscreen #overlay{font-size:16px}
 #display-notice:empty{display:none}
+.screen-downloads{display:grid;gap:8px;margin-top:10px;font-size:.9rem}
+.installer-alternative{color:#98dcff}
+.screen-downloads a,#desktop-downloads a{min-width:0;max-width:100%;overflow-wrap:anywhere;justify-content:center;text-align:center}

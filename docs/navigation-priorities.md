@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | Media preview | Live preview | `/` |
 | Media preview | Simulation | `/?mode=simulation` |
+| Media preview | Recently played | `/recently-played` |
 | Manage | Home defaults | `/setup?tab=base` |
 | Manage | Connections | `/setup?tab=connections` |
 | Manage | Homes & rooms | `/setup?tab=organize` |

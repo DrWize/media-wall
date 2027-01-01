@@ -203,6 +203,27 @@ class AuthenticatedWebTests(unittest.TestCase):
         self.assertIn('Download settings backup', page)
         self.assertNotIn('ha-secret', page)
 
+    def test_wall_access_and_logo_key_revocation(self):
+        self.setup_admin()
+        display = self.store.snapshot()['displays'][0]
+        cookie = 'wall_' + display['id'] + '=' + display['web_token']
+        with urlopen(Request(self.url + '/admin', headers={'Cookie': cookie})) as response:
+            self.assertEqual(response.url, self.url + '/login')
+        for path in ('/api/playback-history', '/api/admin/api-keys', '/api/channel-logos/remove'):
+            with self.subTest(path=path), self.assertRaises(HTTPError) as error:
+                urlopen(Request(self.url + path, headers={'Cookie': cookie},
+                                data=b'{}' if path.endswith('/remove') else None))
+            self.assertIn(error.exception.code, (401, 403))
+        key = self.server.logo_api_keys.create('fixture', 1)
+        request = Request(self.url + '/api/channel-logos',
+                          headers={'Authorization': 'Bearer ' + key['token']})
+        with urlopen(request) as response:
+            self.assertEqual(response.status, 200)
+        self.server.logo_api_keys.revoke(key['id'])
+        with self.assertRaises(HTTPError) as error:
+            urlopen(request)
+        self.assertEqual(error.exception.code, 401)
+
     def test_settings_backup_rejects_display_only_access_and_omits_setup_code(self):
         csrf = self.setup_admin()
         display = self.store.snapshot()['displays'][0]

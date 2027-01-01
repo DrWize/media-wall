@@ -82,6 +82,23 @@ function button(text,action,className=''){
   const item=document.createElement('button');item.type='button';item.textContent=text;item.className=className;item.onclick=action;return item;
 }
 function launcherInstalled(){try{return localStorage.getItem('media-wall-launcher')==='installed';}catch{return false;}}
+let localInstallerAvailable=false;
+function installerLinks(){
+  const github=document.createElement('a');
+  github.href='https://github.com/DrWize/media-wall/releases';
+  github.target='_blank';
+  github.rel='noopener noreferrer';
+  github.textContent='Choose a Windows installer on GitHub';
+  github.title='GitHub sign-in may be required.';
+  github.className='button-link';
+  if(!localInstallerAvailable)return [github];
+  const local=document.createElement('a');
+  local.href='/downloads/MediaWallDisplay-Setup.exe';
+  local.textContent='Download Windows installer from this server';
+  local.className='button-link';
+  github.className='installer-alternative';
+  return [local,github];
+}
 function renderDisplayCards(){
   el('display-cards').replaceChildren(...displays.map(display=>{
     const card=document.createElement('article');card.className='display-card';card.dataset.displayId=display.id;
@@ -90,6 +107,11 @@ function renderDisplayCards(){
     const assignment=document.createElement('p');assignment.className='screen-assignment';assignment.textContent=display.source_ids==null?'All media sources':display.source_ids.map(id=>savedSources.find(s=>s.id===id)?.label||id).join(' · ');
     const actions=document.createElement('div');actions.className='screen-actions';
     actions.append(button('Open display window',()=>openDesktop(display),'primary'));
+    if(display.type!=='esp32'){
+      const downloads=document.createElement('div');downloads.className='screen-downloads';
+      downloads.append(...installerLinks());
+      actions.append(downloads);
+    }
     const menu=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Edit and options';
     const options=document.createElement('div');options.className='screen-options';
     options.append(button('Edit screen',()=>editScreen(display)),button('Open in browser',()=>openBrowser(display)),button('Copy display link',()=>copyDisplay(display)),button('Installation help',()=>showDesktopSetup(display)));
@@ -279,8 +301,9 @@ async function refreshPlayers() {
 async function load() {
   const displayId=currentDisplay?.id,displayName=currentDisplay?.name;
   const auth=await fetch('/api/auth/status').then(r=>r.json());csrf=auth.csrf||'';
-  el('download-launcher').hidden=!auth.desktop_installer_available;
-  el('desktop-installer-status').textContent=auth.desktop_installer_available?'Windows installer available.':'Desktop installer unavailable. Use Open in browser for now.';
+  localInstallerAvailable=!!auth.desktop_installer_available;
+  el('desktop-downloads').replaceChildren(...installerLinks());
+  el('desktop-installer-status').textContent=(localInstallerAvailable?'Windows installer available on this server. ':'Local installer unavailable. ')+'On GitHub, find a Windows Media Wall Display release and select MediaWallDisplay-Setup.exe under Assets. You may need to sign in.';
   if(!auth.authenticated){location.replace('/login');return;}
   const data=await api('/api/settings'),c=data.connections,d=data.display;
   if(!data.sources.length||!data.displays.length){location.replace('/setup');return;}

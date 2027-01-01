@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recently played · Media Wall</title>
+  <link rel="stylesheet" href="/site-nav.css">
+  <link rel="stylesheet" href="/recently-played.css">
+  <script defer src="/recently-played.js"></script>
+</head>
+<body>
+  <div class="site-nav"><nav class="site-nav-primary" aria-label="Media Wall sections">{{SITE_NAV}}</nav>{{SITE_SUBNAV}}</div>
+  <main>
+    <h1>Recently played</h1>
+    <div class="history-controls">
+      <label><input type="checkbox" id="collect" disabled> Collect playback history</label>
+      <button id="clear-history" disabled>Clear history</button>
+    </div>
+    <p>History is private to this installation and kept for up to 30 days.</p>
+    <p id="history-status" role="status">Loading history…</p>
+    <ul id="history-entries" aria-label="Playback history"></ul>
+  </main>
+</body>
+</html>

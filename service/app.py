@@ -18,6 +18,7 @@ import os
 import queue
 import re
 import secrets
+import sqlite3
 import threading
 import time
 import unicodedata
@@ -538,7 +539,9 @@ class DisplayService:
             if fallback:
                 state, plex_item = fallback
         if ha_error and plex_item is None:
-            raise ha_error
+            # A removed entity must not discard playback from other rooms.
+            if ha_error.response is None or ha_error.response.status_code != 404:
+                raise ha_error
         if state['state'] not in ('playing', 'paused'):
             self.live_state.operations.inactive(source['id'], source['entity'])
             return None
@@ -834,6 +837,12 @@ class DisplayService:
             if source.get('timing_operation'):
                 self.live_state.operations.ready(source['timing_operation'], source.get('_timing_cache_hit', False))
         self.live_state.update(active, False)
+        history = getattr(self.live_state, 'history', None)
+        if history:
+            try:
+                history.observe(active)
+            except (OSError, sqlite3.Error):
+                print('Recently played data could not be recorded.', flush=True)
 
     def render(self, display, source, profile):
         operation = source.get('timing_operation') if source else None
@@ -1178,6 +1187,7 @@ def main():
     parser.add_argument('--reset-admin', action='store_true', help='Clear the administrator account and sessions; retain device settings')
     args = parser.parse_args()
     from service.web import start_preview
+    from service.playback_history import PlaybackHistory
     timing_log = configure(args.data)
     store = SettingsStore(args.data, args.config, os.environ)
     if args.reset_admin:
@@ -1185,6 +1195,7 @@ def main():
         print('Administrator reset. Open the login page to create your account.', flush=True)
         return
     live_state = LiveState()
+    live_state.history = PlaybackHistory(store.root)
     runner = None if args.preview_only else ServiceRunner(store, live_state)
     if runner:
         runner.start()

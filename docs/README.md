@@ -24,6 +24,17 @@ Get-ChildItem tests -Filter 'test_*.js' | ForEach-Object {
 
 Use synthetic data and ignored local output for development. The standard tests need no household services. Optional legacy Home Assistant-reference tests require an explicit MEDIA_WALL_TEST_HA_ROOT.
 
+For the full source check, install Docker with Compose, Node.js 24 or newer and ShellCheck on your PATH. With the Python 3.14 project environment active, run:
+
+```sh
+python -m pip install --require-hashes -r requirements-native.lock
+python -m pip install ruff==0.17.6 pip-audit==2.10.1
+npm install --prefix .local/check-tools --no-audit --no-fund eslint@10.15.0
+python scripts/check-source.py
+```
+
+The check runs Ruff, ESLint, ShellCheck, Python and JavaScript regression tests, inventory validation, file and credential-pattern checks, both Compose configurations, a Docker build and a network-disabled startup smoke check. The pip audit checks the locked Python runtime dependencies against the vulnerability database. It requires network access. The same entry point runs on GitHub pushes and pull requests from a clean checkout. LXC acceptance uses a dedicated guest.
+
 - [Architecture](architecture.md) describes the engine, clients, and shared renderer.
 - [Manual testing](manual-testing.md) and the [verification log](verification.md) distinguish automated checks, browser tests, and hardware acceptance.
 - [Reuse and provenance](reuse.md) records inherited components and attribution.
